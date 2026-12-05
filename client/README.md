@@ -1,4 +1,4 @@
-# Ferretería La Tuerca — Inventario
+# FerroZaiko
 
 Aplicación local de inventario para una ferretería de sucursal única. Reconstruye en
 React + Vite + TypeScript los seis mockups de Stitch, con datos de demostración
