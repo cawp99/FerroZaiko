@@ -1,0 +1,201 @@
+/// <reference types="node" />
+import { test, expect } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import AxeBuilder from '@axe-core/playwright'
+
+/** Fecha local YYYY-MM-DD para los filtros basados en la fecha de negocio. */
+function localDateKey(date = new Date()): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+test('flujo de aceptación: entrada de 10 piezas de FER-1042', async ({ page }) => {
+  await page.goto('/movimientos/nuevo?producto=FER-1042&tipo=ingreso')
+
+  await expect(page.getByRole('heading', { name: 'Datos del movimiento' })).toBeVisible()
+  await expect(page.getByText('Taladro Percutor 1/2" 650W')).toBeVisible()
+  await expect(page.getByText('Stock bajo').first()).toBeVisible()
+
+  await page.getByLabel('Cantidad').fill('10')
+  await page.getByLabel('Referencia').fill('Factura Prov. #4412')
+  await expect(page.getByText('12 piezas').first()).toBeVisible()
+  await expect(page.getByText('Normal').last()).toBeVisible()
+
+  await page.getByRole('button', { name: 'Guardar movimiento' }).click()
+
+  await expect(page).toHaveURL(/\/productos\/FER-1042$/)
+  await expect(page.getByRole('heading', { name: 'Taladro Percutor 1/2" 650W' })).toBeVisible()
+  await expect(page.getByText('12 piezas').first()).toBeVisible()
+  await expect(page.getByText('Normal').first()).toBeVisible()
+
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sin stock', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Stock bajo', exact: true })).toBeVisible()
+  await expect(page.getByText('6 artículos')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ver 6 alertas de stock' })).toBeVisible()
+
+  await page.goto('/movimientos')
+  await expect(page.getByRole('heading', { name: 'Historial de movimientos' })).toBeVisible()
+  await expect(
+    page
+      .getByRole('cell', { name: 'Factura Prov. #4412' })
+      .or(page.getByText('Factura Prov. #4412'))
+      .first(),
+  ).toBeVisible()
+})
+
+test('navegación principal y accesibilidad del dashboard', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Existencias por categoría' })).toBeVisible()
+
+  const results = await new AxeBuilder({ page }).analyze()
+  expect(results.violations).toEqual([])
+
+  await page.getByRole('link', { name: 'Inventario' }).click()
+  await expect(page.getByRole('heading', { name: 'Inventario' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Reportes' }).click()
+  await expect(page.getByRole('heading', { name: 'Reportes' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Productos' }).click()
+  await expect(page.locator('h1', { hasText: 'Productos' })).toBeVisible()
+
+  await page.goto('/styleguide')
+  await expect(page.getByRole('heading', { name: 'Sistema de diseño' })).toBeVisible()
+})
+
+test('dashboard: contadores del MVP, actualización y acceso a alertas', async ({ page }) => {
+  await page.goto('/')
+
+  await expect(page.getByRole('heading', { name: 'Total de productos' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Total de movimientos' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sin stock', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Stock bajo', exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Actualizar dashboard' }).click()
+  await expect(page.getByText('Dashboard actualizado.')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Ver 7 alertas de stock' }).click()
+  await expect(page).toHaveURL(/\/inventario\?estado=alertas$/)
+  await expect(page.getByRole('button', { name: /Solo alertas/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(page.getByText('7 resultados')).toBeVisible()
+})
+
+test('inventario: filtro Solo alertas y exportación CSV con BOM', async ({ page }) => {
+  await page.goto('/inventario')
+
+  await page.getByRole('button', { name: /Solo alertas/ }).click()
+  await expect(page.getByRole('button', { name: /Solo alertas/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(page.getByText('7 resultados')).toBeVisible()
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Exportar CSV' }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe('inventario.csv')
+
+  const path = await download.path()
+  const content = await readFile(path!, 'utf8')
+  expect(content.charCodeAt(0)).toBe(0xfeff)
+  const lines = content
+    .replace(/^\uFEFF/, '')
+    .trim()
+    .split('\r\n')
+  expect(lines).toHaveLength(8)
+  expect(lines[0]).toContain('"SKU"')
+  expect(lines[0]).toContain('"Existencias"')
+})
+
+test('buscar: autofocus, búsqueda por Enter, coincidencias y estado vacío', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Buscar' }).click()
+  await expect(page).toHaveURL(/\/buscar$/)
+
+  const input = page.getByLabel('Buscar producto por código')
+  await expect(input).toBeFocused()
+
+  await input.fill('FER-1042')
+  await input.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Taladro Percutor 1/2" 650W' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Reponer stock' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ver ficha completa' })).toBeVisible()
+
+  await input.fill('FER')
+  await input.press('Enter')
+  await expect(page.getByRole('heading', { name: /\d+ coincidencias/ })).toBeVisible()
+  await page.getByRole('button', { name: /FER-1042/ }).click()
+  await expect(page.getByRole('heading', { name: 'Taladro Percutor 1/2" 650W' })).toBeVisible()
+
+  await input.fill('NO-EXISTE')
+  await input.press('Enter')
+  await expect(page.getByRole('heading', { name: 'No encontramos ese código' })).toBeVisible()
+})
+
+test('reportes: historial por fecha, filtros, paginación, detalle y CSV', async ({ page }) => {
+  await page.goto('/reportes')
+  await expect(page.getByRole('heading', { name: 'Historial de movimientos' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Análisis del inventario' })).toBeVisible()
+
+  const fromInput = page.getByLabel('Desde')
+  await fromInput.fill(localDateKey())
+  await expect(page.getByText('84 registros')).toBeVisible()
+
+  const typeFilters = page.getByRole('group', { name: 'Filtrar por tipo de movimiento' })
+  await typeFilters.getByRole('button', { name: /^Salidas/ }).click()
+  await expect(page.getByText('64 registros')).toBeVisible()
+  await typeFilters.getByRole('button', { name: /^Ingresos/ }).click()
+  await expect(page.getByText('18 registros')).toBeVisible()
+
+  await page.getByLabel('Filtrar por producto').fill('FER-1042')
+  await typeFilters.getByRole('button', { name: /^Salidas/ }).click()
+  await expect(page.getByText('1 registros')).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'FER-1042' })).toBeVisible()
+
+  // Rango rápido de 7 días para localizar el movimiento semilla con observación larga.
+  await page.getByLabel('Filtrar por producto').fill('TOR-0891')
+  await page
+    .getByRole('group', { name: 'Rangos rápidos' })
+    .getByRole('button', { name: 'Últimos 7 días' })
+    .click()
+  await typeFilters.getByRole('button', { name: /^Ingresos/ }).click()
+  await expect(page.getByText('1 registros')).toBeVisible()
+  await page
+    .getByRole('button', { name: /Ver detalle del movimiento/ })
+    .first()
+    .click()
+  await expect(page.getByRole('heading', { name: /Movimiento MOV-/ })).toBeVisible()
+  await expect(
+    page
+      .getByRole('dialog')
+      .getByText('El proveedor confirmó la entrega completa en el andén principal.'),
+  ).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).last().click()
+
+  // Paginación con el historial completo de la semana.
+  await page.getByLabel('Filtrar por producto').fill('')
+  await typeFilters.getByRole('button', { name: /^Todos/ }).click()
+  await expect(page.getByText('Mostrando 1–12 de')).toBeVisible()
+  await page.getByRole('button', { name: 'Página siguiente' }).click()
+  await expect(page.getByText('Mostrando 13–24 de')).toBeVisible()
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Exportar historial' }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe('reporte-movimientos.csv')
+
+  await page.getByLabel('Filtrar por producto').fill('NO-EXISTE')
+  await expect(
+    page.getByRole('heading', { name: 'No hay movimientos con estos filtros' }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Limpiar filtros' }).click()
+  await expect(page.getByText('Mostrando 1–12 de')).toBeVisible()
+})

@@ -1,0 +1,188 @@
+import { create } from 'zustand'
+import { movementDelta } from '@/domain/movements'
+import type {
+  AppData,
+  Movement,
+  MovementInput,
+  MovementResult,
+  Product,
+  ProductInput,
+  StockRecord,
+} from '@/domain/types'
+import { createSeedData } from '@/data/seed'
+import { localRepository } from '@/data/localRepository'
+import type { InventoryRepository, RepoResult } from '@/data/repository'
+
+type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
+
+interface InventoryState {
+  data: AppData
+  status: LoadStatus
+  error: string | null
+  isRefreshing: boolean
+  initialize: () => Promise<void>
+  refresh: () => Promise<void>
+  resetDemo: () => Promise<void>
+  createMovement: (input: MovementInput) => Promise<RepoResult<MovementResult>>
+  saveProduct: (input: ProductInput, id?: string) => Promise<RepoResult<Product>>
+  toggleProductActive: (productId: string) => Promise<RepoResult<void>>
+}
+
+const repository: InventoryRepository = localRepository
+
+function defaultWarehouseId(data: AppData): string {
+  return (
+    data.warehouses.find((warehouse) => warehouse.isDefault)?.id ?? data.warehouses[0]?.id ?? ''
+  )
+}
+
+function applyStockDelta(
+  stock: StockRecord[],
+  productId: string,
+  warehouseId: string,
+  delta: number,
+): StockRecord[] {
+  const next = stock.map((record) => ({ ...record }))
+  const ensure = (id: string): StockRecord => {
+    let record = next.find((item) => item.productId === productId && item.warehouseId === id)
+    if (!record) {
+      record = { productId, warehouseId: id, qty: 0 }
+      next.push(record)
+    }
+    return record
+  }
+
+  if (delta >= 0) {
+    ensure(warehouseId).qty += delta
+    return next
+  }
+
+  let remaining = Math.abs(delta)
+  const candidates = [
+    warehouseId,
+    ...next
+      .filter((record) => record.productId === productId && record.warehouseId !== warehouseId)
+      .map((record) => record.warehouseId),
+  ]
+  for (const candidate of candidates) {
+    if (remaining <= 0) break
+    const record = ensure(candidate)
+    const take = Math.min(record.qty, remaining)
+    record.qty -= take
+    remaining -= take
+  }
+  return next
+}
+
+function appendMovement(data: AppData, movement: Movement): AppData {
+  const warehouseId = movement.warehouseId || defaultWarehouseId(data)
+  return {
+    ...data,
+    stock: applyStockDelta(
+      data.stock,
+      movement.productId,
+      warehouseId,
+      movementDelta(movement.type, movement.quantity),
+    ),
+    movements: [...data.movements, movement],
+  }
+}
+
+export const useInventoryStore = create<InventoryState>((set, get) => ({
+  data: createSeedData(),
+  status: 'idle',
+  error: null,
+  isRefreshing: false,
+
+  initialize: async () => {
+    const state = get()
+    if (state.status === 'loading' || state.status === 'ready') return
+    set({ status: 'loading', error: null })
+    try {
+      const data = await repository.getSnapshot()
+      set({ data, status: 'ready', error: null })
+    } catch {
+      set({ status: 'error', error: 'No se pudieron cargar los datos.' })
+    }
+  },
+
+  refresh: async () => {
+    if (get().isRefreshing) return
+    set({ isRefreshing: true })
+    try {
+      const data = await repository.getSnapshot()
+      set({ data, status: 'ready', error: null })
+    } catch {
+      set({ error: 'No se pudieron actualizar los datos.' })
+    } finally {
+      set({ isRefreshing: false })
+    }
+  },
+
+  resetDemo: async () => {
+    set({ status: 'loading', error: null })
+    try {
+      await repository.resetDemo()
+      const data = await repository.getSnapshot()
+      set({ data, status: 'ready', error: null })
+    } catch {
+      set({ status: 'error', error: 'No se pudieron restablecer los datos.' })
+    }
+  },
+
+  createMovement: async (input) => {
+    const result = await repository.registerMovement(input)
+    if (result.ok) {
+      set({ data: appendMovement(get().data, result.data.movement) })
+    }
+    return result
+  },
+
+  saveProduct: async (input, id) => {
+    const result = id
+      ? await repository.updateProduct(id, input)
+      : await repository.createProduct(input)
+    if (!result.ok) return result
+
+    const data = get().data
+    if (id) {
+      set({
+        data: {
+          ...data,
+          products: data.products.map((product) =>
+            product.id === result.data.id ? result.data : product,
+          ),
+        },
+      })
+    } else {
+      const warehouseId = defaultWarehouseId(data)
+      set({
+        data: {
+          ...data,
+          products: [...data.products, result.data],
+          stock: [...data.stock, { productId: result.data.id, warehouseId, qty: 0 }],
+        },
+      })
+    }
+    return result
+  },
+
+  toggleProductActive: async (productId) => {
+    const product = get().data.products.find((item) => item.id === productId)
+    if (!product) {
+      return { ok: false, error: { code: 'NOT_FOUND', message: 'El producto no existe.' } }
+    }
+    const result = await repository.setProductActive(productId, !product.active)
+    if (result.ok) {
+      set({
+        data: {
+          ...get().data,
+          products: get().data.products.map((item) =>
+            item.id === productId ? { ...item, active: !item.active } : item,
+          ),
+        },
+      })
+    }
+    return result
+  },
+}))
