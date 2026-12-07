@@ -3,7 +3,6 @@ import {
   BarChart3,
   LayoutDashboard,
   Package,
-  Search,
   Tags,
   type LucideIcon,
 } from 'lucide-react'
@@ -18,7 +17,6 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/buscar', label: 'Buscar', icon: Search },
   { to: '/inventario', label: 'Inventario', icon: Package, badge: true },
   { to: '/movimientos', label: 'Movimientos', icon: ArrowLeftRight },
   { to: '/productos', label: 'Productos', icon: Tags },
@@ -27,7 +25,6 @@ export const NAV_ITEMS: NavItem[] = [
 
 export const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   '/': { title: 'Dashboard', subtitle: 'Resumen operativo de sucursal' },
-  '/buscar': { title: 'Buscar', subtitle: 'Consulta rápida por código o nombre' },
   '/inventario': { title: 'Inventario', subtitle: 'Control de existencias y stock mínimo' },
   '/movimientos': { title: 'Movimientos', subtitle: 'Entradas, salidas y ajustes de almacén' },
   '/movimientos/nuevo': {

@@ -3,7 +3,6 @@ import AxeBuilder from '@axe-core/playwright'
 
 const ROUTES = [
   { path: '/', heading: 'Dashboard' },
-  { path: '/buscar', heading: 'Buscar producto' },
   { path: '/inventario', heading: 'Inventario' },
   { path: '/movimientos', heading: 'Historial de movimientos' },
   { path: '/movimientos/nuevo?producto=FER-1042&tipo=ingreso', heading: 'Datos del movimiento' },

@@ -115,29 +115,30 @@ test('inventario: filtro Solo alertas y exportación CSV con BOM', async ({ page
   expect(lines[0]).toContain('"Existencias"')
 })
 
-test('buscar: autofocus, búsqueda por Enter, coincidencias y estado vacío', async ({ page }) => {
-  await page.goto('/')
-  await page.getByRole('link', { name: 'Buscar' }).click()
-  await expect(page).toHaveURL(/\/buscar$/)
+test('productos: búsqueda por SKU, coincidencias y estado vacío', async ({ page }) => {
+  await page.goto('/productos')
 
-  const input = page.getByLabel('Buscar producto por código')
-  await expect(input).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'Catálogo de productos' })).toBeVisible()
+  await expect(page.locator('header').getByRole('searchbox')).toHaveCount(0)
+  await expect(
+    page.locator('header').getByRole('button', { name: 'Registrar movimiento' }),
+  ).toHaveCount(0)
 
+  const input = page.getByLabel('Buscar productos')
   await input.fill('FER-1042')
-  await input.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Taladro Percutor 1/2" 650W' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Reponer stock' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Ver ficha completa' })).toBeVisible()
-
-  await input.fill('FER')
-  await input.press('Enter')
-  await expect(page.getByRole('heading', { name: /\d+ coincidencias/ })).toBeVisible()
-  await page.getByRole('button', { name: /FER-1042/ }).click()
-  await expect(page.getByRole('heading', { name: 'Taladro Percutor 1/2" 650W' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Taladro Percutor 1/2" 650W' }).first()).toBeVisible()
 
   await input.fill('NO-EXISTE')
-  await input.press('Enter')
-  await expect(page.getByRole('heading', { name: 'No encontramos ese código' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'No hay productos con esos filtros' }),
+  ).toBeVisible()
+})
+
+test('movimientos: conserva el acceso para registrar movimiento', async ({ page }) => {
+  await page.goto('/movimientos')
+
+  await expect(page.getByRole('heading', { name: 'Historial de movimientos' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Registrar movimiento' }).first()).toBeVisible()
 })
 
 test('reportes: historial por fecha, filtros, paginación, detalle y CSV', async ({ page }) => {

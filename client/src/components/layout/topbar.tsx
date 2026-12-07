@@ -1,16 +1,11 @@
-import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { Menu, Plus } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
+import { Menu } from 'lucide-react'
 import { formatLongDate } from '@/lib/format'
-import { Button } from '@/components/ui/button'
-import { SearchInput } from '@/components/ui/search-input'
 import { ThemeToggle } from './theme-toggle'
 import { PAGE_META } from './nav'
 
 export function Topbar({ onMenu }: { onMenu: () => void }) {
   const location = useLocation()
-  const navigate = useNavigate()
-  const [query, setQuery] = useState('')
   const meta = PAGE_META[location.pathname] ??
     (location.pathname.startsWith('/productos/') ? PAGE_META['/productos/:sku'] : undefined) ?? {
       title: 'La Tuerca',
@@ -39,28 +34,8 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
           </div>
         </div>
 
-        <div className="flex flex-1 items-center justify-end gap-2 sm:flex-none">
-          <form
-            className="hidden sm:block sm:w-56 lg:w-64"
-            onSubmit={(event) => {
-              event.preventDefault()
-              const trimmed = query.trim()
-              navigate(trimmed ? `/buscar?q=${encodeURIComponent(trimmed)}` : '/buscar')
-            }}
-          >
-            <SearchInput
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Buscar SKU o producto..."
-              aria-label="Buscar SKU o producto"
-            />
-          </form>
+        <div className="flex items-center gap-2">
           <ThemeToggle />
-          <Button onClick={() => navigate('/movimientos/nuevo')} className="shrink-0">
-            <Plus className="h-4 w-4" aria-hidden />
-            <span className="hidden sm:inline">Registrar movimiento</span>
-            <span className="sm:hidden">Movimiento</span>
-          </Button>
         </div>
       </div>
     </header>

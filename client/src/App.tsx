@@ -9,7 +9,6 @@ import { NewMovementPage } from '@/pages/new-movement'
 import { ProductsPage } from '@/pages/products'
 import { ProductDetailPage } from '@/pages/product-detail'
 import { ReportsPage } from '@/pages/reports'
-import { SearchPage } from '@/pages/search'
 import { StyleguidePage } from '@/pages/styleguide'
 import { PackageSearch } from 'lucide-react'
 
@@ -36,7 +35,6 @@ export default function App() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<DashboardPage />} />
-          <Route path="buscar" element={<SearchPage />} />
           <Route path="inventario" element={<InventoryPage />} />
           <Route path="movimientos" element={<MovementsPage />} />
           <Route path="movimientos/nuevo" element={<NewMovementPage />} />

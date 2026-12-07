@@ -34,7 +34,6 @@ Abre la URL que imprime Vite (por defecto `http://localhost:5173`).
 ## Rutas
 
 - `/` — Dashboard: total de productos y movimientos, sin stock, stock bajo, alertas y actualización manual.
-- `/buscar` — Búsqueda por SKU, código de barras o nombre con tarjeta de detalle y accesos rápidos.
 - `/inventario` — Existencias con filtros por categoría/estado, “Solo alertas”, exportación CSV y drawer con kardex.
 - `/movimientos` — Historial filtrable con exportación CSV.
 - `/movimientos/nuevo` — Alta de entradas, salidas y ajustes con vista previa del stock.
