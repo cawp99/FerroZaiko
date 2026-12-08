@@ -8,7 +8,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
   const location = useLocation()
   const meta = PAGE_META[location.pathname] ??
     (location.pathname.startsWith('/productos/') ? PAGE_META['/productos/:sku'] : undefined) ?? {
-      title: 'La Tuerca',
+      title: 'FerroZaiko',
       subtitle: 'Sistema de inventario',
     }
 

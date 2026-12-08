@@ -1,11 +1,11 @@
 ---
-name: "Ferretería La Tuerca"
+name: "FerroZaiko"
 description: "Sistema de diseño operativo para el control de inventario, movimientos y reposición de una ferretería local."
 ---
 
 ## Overview
 
-**Ferretería La Tuerca** es una herramienta operativa de escritorio diseñada para el dueño y encargado de mostrador de una ferretería de barrio. Su estética **Corporativa Moderna** combina precisión técnica con calidez práctica: superficies claras y limpias que facilitan la lectura rápida durante jornadas de atención al público, acentos en **azul rey** para acciones principales y **dorado ocre** para alertas de reposición urgente.
+**FerroZaiko** es una herramienta operativa de escritorio diseñada para el dueño y encargado de mostrador de una ferretería de barrio. Su estética **Corporativa Moderna** combina precisión técnica con calidez práctica: superficies claras y limpias que facilitan la lectura rápida durante jornadas de atención al público, acentos en **azul rey** para acciones principales y **dorado ocre** para alertas de reposición urgente.
 
 ## Colors
 

@@ -17,6 +17,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
     [data.products, data.stock],
   )
   const user = data.users[0]
+  const warehouseName =
+    data.warehouses.find((warehouse) => warehouse.isDefault)?.name ??
+    data.warehouses[0]?.name ??
+    'Almacén principal'
 
   const handleReset = async () => {
     if (
@@ -36,8 +40,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             <Wrench className="h-5 w-5" aria-hidden />
           </div>
           <div className="flex flex-col">
-            <span className="font-display text-lg font-semibold text-on-surface">La Tuerca</span>
-            <span className="text-xs text-on-surface-variant">Sucursal Centro</span>
+            <span className="font-display text-lg font-semibold text-on-surface">FerroZaiko</span>
+            <span className="text-xs text-on-surface-variant">{warehouseName}</span>
           </div>
         </div>
 

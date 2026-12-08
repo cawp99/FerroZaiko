@@ -1,5 +1,5 @@
 {
-  "name": "ferreteria-la-tuerca",
+  "name": "ferrozaiko",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -46,5 +46,5 @@
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
   },
-  "description": "Sistema de inventario para Ferretería La Tuerca"
+  "description": "Sistema de inventario para FerroZaiko"
 }

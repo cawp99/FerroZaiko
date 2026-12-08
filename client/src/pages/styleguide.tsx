@@ -44,7 +44,7 @@ export function StyleguidePage() {
       <Card className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
           <Badge tone="primary" dot>
-            Ferretería La Tuerca
+            FerroZaiko
           </Badge>
           <h2 className="font-display text-2xl font-bold text-on-surface">Sistema de diseño</h2>
           <p className="max-w-xl text-sm text-on-surface-variant">

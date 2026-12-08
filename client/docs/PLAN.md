@@ -1,4 +1,4 @@
-# Plan de trabajo — Ferretería La Tuerca
+# Plan de trabajo — FerroZaiko
 
 > **Fuente de verdad:** `Plan_Accion_Inventario.xlsx`. Este documento resume el
 > trabajo del frontend, las decisiones tomadas y el estado actual. Cuando haya
