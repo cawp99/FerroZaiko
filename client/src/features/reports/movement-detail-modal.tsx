@@ -6,7 +6,7 @@ import { MovementBadge } from '@/components/domain/movement-badge'
 import { MOVEMENT_META } from '@/domain/catalog'
 import { parseMovementDate, signedQuantity } from '@/domain/movements'
 import { formatSignedQuantity } from '@/domain/units'
-import { formatDate, formatDateTime } from '@/lib/format'
+import { formatCurrency, formatDate, formatDateTime } from '@/lib/format'
 import type { Movement, Product } from '@/domain/types'
 
 interface MovementDetailModalProps {
@@ -61,8 +61,7 @@ export function MovementDetailModal({
               {product?.name ?? 'Producto eliminado'}
             </h3>
             <p className="text-sm text-on-surface-variant">
-              {formatSignedQuantity(signedQuantity(movement), product?.unit ?? 'pieza')} ·{' '}
-              {movement.reason ?? 'Sin motivo'}
+              {formatSignedQuantity(signedQuantity(movement), product?.unit ?? 'pieza')}
             </p>
           </div>
 
@@ -81,7 +80,15 @@ export function MovementDetailModal({
             </div>
             <div className="flex flex-col gap-0.5">
               <dt className="text-xs text-on-surface-variant">Referencia</dt>
-              <dd className="break-words text-sm text-on-surface">{movement.reference ?? '—'}</dd>
+              <dd className="break-words text-sm text-on-surface">
+                {movement.referenceType ?? '—'}
+              </dd>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <dt className="text-xs text-on-surface-variant">Costo unitario</dt>
+              <dd className="font-mono text-sm tabular-nums text-on-surface">
+                {movement.unitCost === undefined ? '—' : formatCurrency(movement.unitCost)}
+              </dd>
             </div>
             <div className="flex flex-col gap-0.5">
               <dt className="text-xs text-on-surface-variant">Responsable</dt>

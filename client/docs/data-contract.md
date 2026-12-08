@@ -31,19 +31,19 @@ Códigos previstos: `DUPLICATE_SKU`, `INSUFFICIENT_STOCK`, `NOT_FOUND`,
 ## Modelo de dominio
 
 - **Producto** (`products`): `id` opaco, `sku` único, `name`, `unit`,
-  `categoryId` y `minStock` obligatorios. Opcionales: `brand`, `supplierId`,
-  `cost`, `price`, `reorderPoint`, `reorderQty`, `barcode`. `active` controla la
-  baja lógica.
-- **Categorías** (`categories`): se leen de `data.categories`; no hay IDs
-  hardcodeados en formularios ni filtros. El seed usa cinco categorías de
-  demostración.
-- **Almacén** (`warehouses`): un solo almacén por defecto (`isDefault: true`) en
-  esta versión. El stock se centraliza y la UI no muestra selector de ubicación.
+  `categoryId` y `minStock` obligatorios. Opcionales: `price` y `barcode`.
+  `active` controla la baja lógica.
+- **Categorías** (`categories`): se leen de `data.categories`; pueden tener
+  `parentId` (subcategorías). Los formularios agrupan por padre y permiten elegir
+  cualquier nivel. No hay IDs hardcodeados en formularios ni filtros.
+- **Almacén** (`warehouses`): el movimiento elige el almacén destino/origen; el
+  stock se calcula por producto y almacén.
 - **Stock** (`stock`): una fila por producto y almacén (`productId`,
   `warehouseId`, `qty`). El total del producto es la suma de sus filas.
 - **Movimiento** (`movements`): `id`, `folio`, `productId`, `type`, `quantity`,
-  `warehouseId`, `movementDate`, `createdAt`, `userId`; opcionales `reason`,
-  `reference`, `observations`.
+  `warehouseId`, `movementDate`, `createdAt`, `userId`; opcionales `unitCost`
+  (solo ingreso / ajuste positivo), `referenceType` (texto libre) y
+  `observations`.
 
 ### Estados de stock
 
@@ -81,11 +81,12 @@ Reglas del repositorio:
 `src/data/mappers.ts` contiene las filas esperadas de Supabase y las funciones
 `toProduct`, `toStockRecord` y `toMovement`. Las columnas previstas son:
 
-- `products`: `id, sku, name, brand, category_id, supplier_id, unit, cost,
-price, min_stock, reorder_point, reorder_qty, barcode, active`.
-- `stock`/balance: `product_id, warehouse_id, stock`.
-- `movements`: `id, folio, product_id, type, quantity, warehouse_id, reason,
-reference, observations, created_by, movement_date, created_at`.
+- `products`: `id, sku, name, barcode, category_id, unit_of_measure, min_stock,
+  sale_price, is_active`. El dominio lo expone como `price`; el adaptador
+  traduce `sale_price` ↔ `price`.
+- `stock`/balance: `product_id, warehouse_id, quantity_on_hand`.
+- `movements`: `id, folio, product_id, movement_type, quantity, unit_cost,
+  reference_type, observations, created_by, movement_date, created_at`.
 
 ## Integración con Supabase
 
@@ -103,3 +104,11 @@ reference, observations, created_by, movement_date, created_at`.
 
 Mientras el backend no exista, `localRepository` simula latencia y aplica las
 mismas reglas para que el cambio de adaptador no obligue a reescribir páginas.
+
+### Selección del adaptador
+
+`VITE_DATA_SOURCE=supabase` conecta el repositorio real; cualquier otro valor (o
+`MODE=test`) usa `localRepository`. En desarrollo, si
+`VITE_DEV_AUTH_EMAIL` y `VITE_DEV_AUTH_PASSWORD` están definidas, el store hace
+auto-login con `signInWithPassword` antes de leer el snapshot. Esas variables
+`VITE_*` quedan dentro del bundle: el atajo es exclusivamente de desarrollo.

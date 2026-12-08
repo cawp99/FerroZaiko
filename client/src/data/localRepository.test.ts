@@ -81,7 +81,7 @@ describe('localRepository (contrato de datos)', () => {
       type: 'ingreso',
       quantity: 10,
       movementDate: localDateKey(),
-      reason: 'Compra a proveedor',
+      referenceType: 'Factura Prov. #4412',
     })
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -104,7 +104,7 @@ describe('localRepository (contrato de datos)', () => {
       type: 'salida',
       quantity: 99,
       movementDate: localDateKey(),
-      reason: 'Venta mostrador',
+      referenceType: 'Ticket mostrador #1',
     })
     expect(result.ok).toBe(false)
     if (result.ok) return

@@ -8,7 +8,6 @@ import type {
   MovementType,
   Product,
   StockRecord,
-  Supplier,
   Unit,
   User,
 } from '@/domain/types'
@@ -18,6 +17,8 @@ type Rng = () => number
 interface NamedProduct {
   product: Product
   stock: number
+  /** Costo interno solo para repartir el valor objetivo; no se guarda en `Product`. */
+  cost: number
 }
 
 type DraftMovementType = 'entrada' | 'salida' | 'ajuste'
@@ -26,14 +27,14 @@ interface DraftMovement {
   productId: string
   type: DraftMovementType
   qty: number
-  reason: string
-  reference?: string
+  unitCost?: number
+  referenceType?: string
   observations?: string
   userId: string
   createdAt: Date
 }
 
-const SEED_VERSION = 3
+const SEED_VERSION = 4
 
 const CATEGORY_COUNT: Record<SeedCategoryId, number> = {
   tornilleria: 486,
@@ -89,22 +90,6 @@ const CATEGORY_RESERVE_STOCK: Record<SeedCategoryId, number> = {
   pinturas: 5,
   herramientas: 3,
   construccion: 6,
-}
-
-const BRANDS: Record<SeedCategoryId, string[]> = {
-  tornilleria: ['Spax', 'Fijaciones MX', 'Truper', 'Aceros del Bajío', 'Genérico'],
-  plomeria: ['Amanco', 'Urrea', 'Rotoplas', 'Plomería Industrial', 'Genérico'],
-  pinturas: ['Comex', 'Sherwin-Williams', 'Berel', 'Comex Centro', 'Genérico'],
-  herramientas: ['Bosch', 'Truper', 'Makita', 'DeWalt', 'Urrea', 'Stanley'],
-  construccion: ['Cruz Azul', 'Cemex', 'Materiales del Valle', 'Aceros del Bajío', 'Genérico'],
-}
-
-const SUPPLIERS_BY_CATEGORY: Record<SeedCategoryId, string[]> = {
-  tornilleria: ['sup-fijaciones', 'sup-truper', 'sup-bajio'],
-  plomeria: ['sup-plomeria', 'sup-rotoplas', 'sup-truper'],
-  pinturas: ['sup-comex', 'sup-norte'],
-  herramientas: ['sup-truper', 'sup-norte', 'sup-bajio'],
-  construccion: ['sup-valle', 'sup-bajio', 'sup-norte'],
 }
 
 const NAMES: Record<SeedCategoryId, string[]> = {
@@ -237,10 +222,6 @@ function round2(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
 }
 
-function round4(value: number): number {
-  return Math.round((value + Number.EPSILON) * 10_000) / 10_000
-}
-
 function distribute(rng: Rng, count: number, total: number, min: number, max: number): number[] {
   const values = Array.from({ length: count }, () => min)
   let remaining = total - min * count
@@ -270,17 +251,6 @@ const CATEGORIES: Array<Category & { id: SeedCategoryId }> = [
   { id: 'construccion', name: 'Construcción' },
 ]
 
-const SUPPLIERS: Supplier[] = [
-  { id: 'sup-truper', name: 'Distribuidora Truper', leadTimeDays: 3 },
-  { id: 'sup-plomeria', name: 'Plomería Industrial', leadTimeDays: 4 },
-  { id: 'sup-comex', name: 'Comex Centro', leadTimeDays: 2 },
-  { id: 'sup-valle', name: 'Materiales del Valle', leadTimeDays: 5 },
-  { id: 'sup-norte', name: 'Distribuidora Norte', leadTimeDays: 6 },
-  { id: 'sup-fijaciones', name: 'Fijaciones MX', leadTimeDays: 3 },
-  { id: 'sup-bajio', name: 'Aceros del Bajío', leadTimeDays: 7 },
-  { id: 'sup-rotoplas', name: 'Rotoplas', leadTimeDays: 5 },
-]
-
 const WAREHOUSES: Warehouse[] = [{ id: 'wh-principal', name: 'Almacén principal', isDefault: true }]
 
 const DEFAULT_WAREHOUSE_ID = WAREHOUSES[0]!.id
@@ -288,15 +258,11 @@ const DEFAULT_WAREHOUSE_ID = WAREHOUSES[0]!.id
 function namedProduct(input: {
   sku: string
   name: string
-  brand: string
   categoryId: SeedCategoryId
-  supplierId: string
   unit: Unit
   cost: number
   price: number
   minStock: number
-  reorderPoint: number
-  reorderQty: number
   stock: number
 }): NamedProduct {
   return {
@@ -304,19 +270,15 @@ function namedProduct(input: {
       id: `p-${input.sku}`,
       sku: input.sku,
       name: input.name,
-      brand: input.brand,
       categoryId: input.categoryId,
-      supplierId: input.supplierId,
       unit: input.unit,
-      cost: input.cost,
       price: input.price,
       minStock: input.minStock,
-      reorderPoint: input.reorderPoint,
-      reorderQty: input.reorderQty,
       barcode: `750${String(1000000000 + input.sku.length * 97).slice(0, 10)}`,
       active: true,
     },
     stock: input.stock,
+    cost: input.cost,
   }
 }
 
@@ -324,141 +286,101 @@ const NAMED: NamedProduct[] = [
   namedProduct({
     sku: 'CON-0115',
     name: 'Cemento Gris 50 kg',
-    brand: 'Cruz Azul',
     categoryId: 'construccion',
-    supplierId: 'sup-valle',
     unit: 'bulto',
     cost: 195,
     price: 245,
     minStock: 20,
-    reorderPoint: 30,
-    reorderQty: 100,
     stock: 0,
   }),
   namedProduct({
     sku: 'FER-1042',
     name: 'Taladro Percutor 1/2" 650W',
-    brand: 'Bosch',
     categoryId: 'herramientas',
-    supplierId: 'sup-norte',
     unit: 'pieza',
     cost: 1420,
     price: 1890,
     minStock: 6,
-    reorderPoint: 8,
-    reorderQty: 20,
     stock: 2,
   }),
   namedProduct({
     sku: 'PLM-0318',
     name: 'Llave de paso bronce 3/4"',
-    brand: 'Urrea',
     categoryId: 'plomeria',
-    supplierId: 'sup-plomeria',
     unit: 'pieza',
     cost: 148,
     price: 215,
     minStock: 12,
-    reorderPoint: 16,
-    reorderQty: 36,
     stock: 7,
   }),
   namedProduct({
     sku: 'TOR-0891',
     name: 'Tornillo Drywall #6 x 1" (Caja 1000)',
-    brand: 'Spax',
     categoryId: 'tornilleria',
-    supplierId: 'sup-fijaciones',
     unit: 'caja',
     cost: 165,
     price: 230,
     minStock: 10,
-    reorderPoint: 15,
-    reorderQty: 30,
     stock: 4,
   }),
   namedProduct({
     sku: 'PLM-0204',
     name: 'Tubo PVC Hidráulico 3/4" x 6m',
-    brand: 'Amanco',
     categoryId: 'plomeria',
-    supplierId: 'sup-plomeria',
     unit: 'tramo',
     cost: 88,
     price: 125,
     minStock: 20,
-    reorderPoint: 30,
-    reorderQty: 80,
     stock: 54,
   }),
   namedProduct({
     sku: 'FER-0520',
     name: 'Llave Stilson 14" Uso Rudo',
-    brand: 'Truper',
     categoryId: 'herramientas',
-    supplierId: 'sup-truper',
     unit: 'pieza',
     cost: 310,
     price: 429,
     minStock: 8,
-    reorderPoint: 10,
-    reorderQty: 24,
     stock: 18,
   }),
   namedProduct({
     sku: 'PNT-0412',
     name: 'Pintura Vinílica Blanco Mate 19L',
-    brand: 'Comex',
     categoryId: 'pinturas',
-    supplierId: 'sup-comex',
     unit: 'cubeta',
     cost: 1180,
     price: 1590,
     minStock: 10,
-    reorderPoint: 14,
-    reorderQty: 30,
     stock: 22,
   }),
   namedProduct({
     sku: 'ELE-2031',
     name: 'Extensión Eléctrica 10m Calibre 12',
-    brand: 'Truper',
     categoryId: 'herramientas',
-    supplierId: 'sup-truper',
     unit: 'pieza',
     cost: 320,
     price: 449,
     minStock: 6,
-    reorderPoint: 8,
-    reorderQty: 18,
     stock: 4,
   }),
   namedProduct({
     sku: 'PLM-0772',
     name: 'Codo PVC 90° 1/2"',
-    brand: 'Amanco',
     categoryId: 'plomeria',
-    supplierId: 'sup-plomeria',
     unit: 'pieza',
     cost: 18,
     price: 32,
     minStock: 5,
-    reorderPoint: 8,
-    reorderQty: 18,
     stock: 3,
   }),
   namedProduct({
     sku: 'PNT-0588',
     name: 'Thinner Estándar 4L',
-    brand: 'Comex',
     categoryId: 'pinturas',
-    supplierId: 'sup-comex',
     unit: 'cubeta',
     cost: 95,
     price: 145,
     minStock: 10,
-    reorderPoint: 14,
-    reorderQty: 24,
     stock: 6,
   }),
 ]
@@ -527,15 +449,10 @@ function createGeneratedProduct(
     id: `p-${sku}`,
     sku,
     name,
-    brand: pick(rng, BRANDS[categoryId]),
     categoryId,
-    supplierId: pick(rng, SUPPLIERS_BY_CATEGORY[categoryId]),
     unit: unitFor(categoryId, name),
-    cost: round4(cost),
     price: round2(cost * margin),
     minStock,
-    reorderPoint: Math.ceil(minStock * 1.5),
-    reorderQty: Math.ceil(minStock * 3),
     barcode,
     active: true,
   }
@@ -556,7 +473,7 @@ function buildCategoryProducts(
   usedBarcodes: Set<string>,
 ): { products: Product[]; stock: StockRecord[] } {
   const named = NAMED.filter((item) => item.product.categoryId === categoryId)
-  const namedValue = named.reduce((total, item) => total + item.stock * (item.product.cost ?? 0), 0)
+  const namedValue = named.reduce((total, item) => total + item.stock * item.cost, 0)
   const target = CATEGORY_TARGET_VALUE[categoryId]
   const remainingTarget = target - namedValue
   const generatedCount = CATEGORY_COUNT[categoryId] - named.length
@@ -597,7 +514,7 @@ function buildCategoryProducts(
     )
     products.push(built.product)
     stock.push(...splitStock(built.product, stockQty))
-    generatedValue += stockQty * (built.product.cost ?? 0)
+    generatedValue += stockQty * cost
   }
 
   const reserveCost = (remainingTarget - generatedValue) / reserveStock
@@ -612,8 +529,6 @@ function buildCategoryProducts(
   )
   reserve.product.name = `${reserve.product.name} · Línea ${CATEGORY_PREFIX[categoryId]}`
   reserve.product.minStock = Math.max(1, reserveStock - 2)
-  reserve.product.reorderPoint = Math.ceil(reserve.product.minStock * 1.5)
-  reserve.product.reorderQty = Math.ceil(reserve.product.minStock * 3)
   products.push(reserve.product)
   stock.push(...splitStock(reserve.product, reserveStock))
 
@@ -658,6 +573,9 @@ function buildMovements(products: Product[], stock: StockRecord[], rng: Rng): Mo
 
   const add = (draft: DraftMovement) => drafts.push(draft)
 
+  const unitCostFor = (product: Product): number | undefined =>
+    product.price === undefined ? undefined : round2(product.price / 1.3)
+
   const namedMovement = (
     sku: string,
     type: DraftMovementType,
@@ -665,7 +583,7 @@ function buildMovements(products: Product[], stock: StockRecord[], rng: Rng): Mo
     dayOffset: number,
     hour: number,
     minute: number,
-    reason: string,
+    _reason: string,
     reference: string,
     userId: string,
     observations?: string,
@@ -676,8 +594,8 @@ function buildMovements(products: Product[], stock: StockRecord[], rng: Rng): Mo
       productId: product.id,
       type,
       qty,
-      reason,
-      reference,
+      unitCost: type === 'entrada' ? unitCostFor(product) : undefined,
+      referenceType: reference,
       observations,
       userId,
       createdAt: atDay(dayOffset, hour, minute),
@@ -896,8 +814,8 @@ function buildMovements(products: Product[], stock: StockRecord[], rng: Rng): Mo
       productId: product.id,
       type: 'entrada',
       qty,
-      reason: pick(rng, ['Compra a proveedor', 'Reposición de bodega', 'Devolución de cliente']),
-      reference: `Factura Prov. #${int(rng, 4200, 4700)}`,
+      unitCost: unitCostFor(product),
+      referenceType: `Factura Prov. #${int(rng, 4200, 4700)}`,
       userId: 'u-carlos',
       createdAt: atDay(dayOffset, hour, minute),
     })
@@ -909,8 +827,7 @@ function buildMovements(products: Product[], stock: StockRecord[], rng: Rng): Mo
       productId: product.id,
       type: 'salida',
       qty: -qty,
-      reason: pick(rng, ['Venta mostrador', 'Consumo interno', 'Salida por garantía']),
-      reference: `Ticket mostrador #${int(rng, 1000, 1300)}`,
+      referenceType: `Ticket mostrador #${int(rng, 1000, 1300)}`,
       userId: rng() > 0.2 ? 'u-laura' : 'u-ana',
       createdAt: atDay(dayOffset, hour, minute),
     })
@@ -932,8 +849,7 @@ function buildMovements(products: Product[], stock: StockRecord[], rng: Rng): Mo
         productId: product.id,
         type: 'ajuste',
         qty: -int(rng, 1, 2),
-        reason: pick(rng, ['Conteo físico', 'Merma', 'Producto dañado']),
-        reference: 'Conteo físico',
+        referenceType: 'Conteo físico',
         userId: 'u-carlos',
         createdAt: atDay(dayOffset, int(rng, 8, 17), int(rng, 0, 59)),
       })
@@ -956,8 +872,7 @@ function buildMovements(products: Product[], stock: StockRecord[], rng: Rng): Mo
     productId: adjustmentProduct.id,
     type: 'ajuste',
     qty: -1,
-    reason: 'Conteo físico',
-    reference: 'Conteo físico matutino',
+    referenceType: 'Conteo físico matutino',
     userId: 'u-carlos',
     createdAt: atDay(0, 9, 20),
   })
@@ -980,8 +895,8 @@ function buildMovements(products: Product[], stock: StockRecord[], rng: Rng): Mo
       type,
       quantity: Math.abs(draft.qty),
       warehouseId: DEFAULT_WAREHOUSE_ID,
-      reason: draft.reason,
-      reference: draft.reference,
+      unitCost: draft.unitCost,
+      referenceType: draft.referenceType,
       observations: draft.observations,
       userId: draft.userId,
       movementDate: localDateKey(draft.createdAt),
@@ -1009,7 +924,6 @@ export function createSeedData(): AppData {
   return {
     version: SEED_VERSION,
     categories: CATEGORIES,
-    suppliers: SUPPLIERS,
     warehouses: WAREHOUSES,
     products,
     stock,

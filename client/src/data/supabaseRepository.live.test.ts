@@ -98,7 +98,7 @@ describe.skipIf(!enabled)('LIVE · adaptador de Supabase contra el proyecto real
     if (before.ok) movementsTodayBefore = before.data.movementsToday
 
     const base = { productId, movementDate: today }
-    const inn = await repo.registerMovement({ ...base, type: 'ingreso', quantity: 10, reason: 'Prueba' })
+    const inn = await repo.registerMovement({ ...base, type: 'ingreso', quantity: 10, referenceType: 'LIVE prueba' })
     expect(inn.ok && [inn.data.stock, inn.data.status]).toEqual([10, 'normal'])
 
     const out = await repo.registerMovement({ ...base, type: 'salida', quantity: 6 })

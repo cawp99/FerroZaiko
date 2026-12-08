@@ -8,9 +8,15 @@ import { buttonClass } from '@/components/ui/button-styles'
 import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/domain/status-badge'
 import { MovementPreview } from '@/features/movements/movement-preview'
-import { MOVEMENT_META, MOVEMENT_REASONS, getCategoryLabel } from '@/domain/catalog'
-import { getDefaultWarehouse, getStatus, getStockTotal, isCriticalStock } from '@/domain/selectors'
-import { localDateKey, movementDelta } from '@/domain/movements'
+import { MOVEMENT_META, getCategoryLabel } from '@/domain/catalog'
+import {
+  getDefaultWarehouse,
+  getStatus,
+  getStockAt,
+  getStockTotal,
+  isCriticalStock,
+} from '@/domain/selectors'
+import { isIncoming, localDateKey, movementDelta } from '@/domain/movements'
 import { formatQuantity, formatSignedQuantity } from '@/domain/units'
 import { useInventoryStore } from '@/store/useInventoryStore'
 import { useToastStore } from '@/store/useToastStore'
@@ -42,12 +48,10 @@ export function NewMovementPage() {
   const [selectedId, setSelectedId] = useState('')
   const [quantity, setQuantity] = useState('')
   const [movementDate, setMovementDate] = useState(() => localDateKey())
-  const [reason, setReason] = useState(
-    () => MOVEMENT_REASONS[normalizeType(searchParams.get('tipo'))][0]!,
-  )
-  const [reference, setReference] = useState('')
+  const [warehouseId, setWarehouseId] = useState(() => getDefaultWarehouse(data))
+  const [unitCost, setUnitCost] = useState('')
+  const [referenceType, setReferenceType] = useState('')
   const [observations, setObservations] = useState('')
-  const [userId, setUserId] = useState(data.users[0]?.id ?? '')
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(!searchParams.get('producto'))
@@ -71,6 +75,18 @@ export function NewMovementPage() {
   }, [data.products, searchParams])
   /* oxlint-enable react/set-state-in-effect */
 
+  // Si el snapshot real reemplaza los IDs del seed, corrige el almacén elegido.
+  /* oxlint-disable react/set-state-in-effect */
+  useEffect(() => {
+    if (
+      data.warehouses.length > 0 &&
+      !data.warehouses.some((warehouse) => warehouse.id === warehouseId)
+    ) {
+      setWarehouseId(getDefaultWarehouse(data))
+    }
+  }, [data, warehouseId])
+  /* oxlint-enable react/set-state-in-effect */
+
   const matches = useMemo(() => {
     const term = productQuery.trim().toLowerCase()
     if (!term) return data.products.filter((item) => item.active).slice(0, 8)
@@ -80,13 +96,15 @@ export function NewMovementPage() {
           item.active &&
           (item.sku.toLowerCase().includes(term) ||
             item.name.toLowerCase().includes(term) ||
-            (item.brand ?? '').toLowerCase().includes(term) ||
             (item.barcode ?? '').includes(term)),
       )
       .slice(0, 8)
   }, [data.products, productQuery])
 
   const currentTotal = product ? getStockTotal(data.stock, product.id) : 0
+  const currentAtWarehouse = product
+    ? getStockAt(data.stock, product.id, warehouseId)
+    : 0
   const parsedQuantity = Number(quantity)
   const validQuantity = Number.isFinite(parsedQuantity) && parsedQuantity > 0
   const delta = validQuantity ? movementDelta(type, parsedQuantity) : 0
@@ -95,6 +113,7 @@ export function NewMovementPage() {
   const statusAfter =
     product && projected >= 0 ? getStatus(projected, product.minStock) : statusBefore
   const insufficient = Boolean(product) && projected < 0
+  const acceptsUnitCost = isIncoming(type)
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -112,8 +131,13 @@ export function NewMovementPage() {
       setError('Selecciona la fecha del movimiento.')
       return
     }
-    if (!reason) {
-      setError('Selecciona un motivo.')
+    if (!warehouseId) {
+      setError('Selecciona el almacén.')
+      return
+    }
+    const parsedUnitCost = unitCost.trim() === '' ? undefined : Number(unitCost)
+    if (acceptsUnitCost && parsedUnitCost !== undefined && (!Number.isFinite(parsedUnitCost) || parsedUnitCost < 0)) {
+      setError('El costo unitario no puede ser negativo.')
       return
     }
 
@@ -124,11 +148,10 @@ export function NewMovementPage() {
         type,
         quantity: parsedQuantity,
         movementDate,
-        reason,
-        reference,
-        observations,
-        userId,
-        warehouseId: getDefaultWarehouse(data),
+        warehouseId,
+        unitCost: acceptsUnitCost ? parsedUnitCost : undefined,
+        referenceType: referenceType.trim() || undefined,
+        observations: observations.trim() || undefined,
       })
       if (!result.ok) {
         setError(result.error.message)
@@ -180,10 +203,7 @@ export function NewMovementPage() {
                       key={option}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => {
-                        setType(option)
-                        setReason(MOVEMENT_REASONS[option][0]!)
-                      }}
+                      onClick={() => setType(option)}
                       className={cn(
                         'flex flex-col items-start gap-1 rounded-lg border px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                         active
@@ -277,6 +297,20 @@ export function NewMovementPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Almacén" htmlFor="almacen" required>
+                <Select
+                  id="almacen"
+                  value={warehouseId}
+                  onChange={(event) => setWarehouseId(event.target.value)}
+                >
+                  {data.warehouses.map((warehouse) => (
+                    <option key={warehouse.id} value={warehouse.id}>
+                      {warehouse.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+
               <Field label="Cantidad" htmlFor="cantidad" required>
                 <div className="flex items-center gap-2">
                   <Input
@@ -297,6 +331,11 @@ export function NewMovementPage() {
                 <p id="cantidad-ayuda" className="sr-only">
                   Cantidad positiva en la unidad del producto.
                 </p>
+                {product ? (
+                  <p className="text-xs text-on-surface-variant">
+                    En este almacén: {formatQuantity(currentAtWarehouse, product.unit)}
+                  </p>
+                ) : null}
               </Field>
 
               <Field label="Fecha del movimiento" htmlFor="fecha" required>
@@ -309,43 +348,34 @@ export function NewMovementPage() {
                 />
               </Field>
 
-              <Field label="Motivo" htmlFor="motivo" required>
-                <Select
-                  id="motivo"
-                  value={reason}
-                  onChange={(event) => setReason(event.target.value)}
+              {acceptsUnitCost ? (
+                <Field
+                  label="Costo unitario"
+                  htmlFor="costo-unitario"
+                  hint="Opcional; solo capturas de ingreso."
                 >
-                  {MOVEMENT_REASONS[type].map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-
-              <Field label="Responsable" htmlFor="responsable" required>
-                <Select
-                  id="responsable"
-                  value={userId}
-                  onChange={(event) => setUserId(event.target.value)}
-                >
-                  {data.users.map((user) => (
-                    <option key={user.id} value={user.id}>
-                      {user.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
+                  <Input
+                    id="costo-unitario"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="0.01"
+                    value={unitCost}
+                    onChange={(event) => setUnitCost(event.target.value)}
+                    placeholder="0.00"
+                  />
+                </Field>
+              ) : null}
 
               <Field
                 label="Referencia"
                 htmlFor="referencia"
-                hint="Factura, remisión o ticket relacionado."
+                hint="Factura, remisión, ticket o documento relacionado."
               >
                 <Input
                   id="referencia"
-                  value={reference}
-                  onChange={(event) => setReference(event.target.value)}
+                  value={referenceType}
+                  onChange={(event) => setReferenceType(event.target.value)}
                   placeholder="Ej. Factura Prov. #4412"
                 />
               </Field>

@@ -76,16 +76,17 @@ necesitar cambios de arquitectura.
 - **Cantidad:** siempre positiva; el signo se deriva del tipo.
 - **Fecha:** `movementDate` es la fecha de negocio (`YYYY-MM-DD`, local).
   `createdAt` es solo auditoría.
-- **Observaciones:** campo `observations`; se conservan también `reason` y
-  `reference`.
-- **Almacén:** uno por defecto (`isDefault`). El stock se centraliza y la UI no
-  muestra selector de ubicación.
-- **Categorías:** dinámicas desde `data.categories`; se eliminaron los IDs y
-  etiquetas hardcodeadas de formularios y filtros. El seed usa Tornillería,
-  Plomería, Pinturas, Herramientas y Construcción.
+- **Referencia:** `referenceType` es texto libre (factura, remisión, ticket…).
+- **Observaciones:** campo `observations`.
+- **Costo unitario:** `unitCost` opcional y solo para `ingreso` y
+  `ajuste_positivo`.
+- **Almacén:** el movimiento elige el almacén origen/destino; el stock se calcula
+  por producto y almacén.
+- **Categorías:** dinámicas desde `data.categories`, con `parentId` opcional para
+  subcategorías. Los formularios agrupan por padre y permiten elegir cualquier
+  nivel.
 - **Producto:** obligatorios SKU/código, nombre, unidad, grupo/categoría y stock
-  mínimo. Opcionales: marca, proveedor, costo, precio, punto de reorden, cantidad de
-  reorden y código de barras.
+  mínimo. Opcionales: precio y código de barras.
 - **Inventario vs Productos:** Inventario es stock operativo; Productos es el
   maestro. Se enlazan mediante drawer/ficha y kardex.
 
@@ -96,7 +97,7 @@ necesitar cambios de arquitectura.
 - La pantalla ya implementa ambos bloques: arriba el historial filtrable por rango
   de fechas (desde fecha elegida hasta hoy), tipo de movimiento y producto, con
   paginación, detalle de observaciones largas en modal y exportación CSV; abajo el
-  análisis del inventario (valorización, rotación, merma y flujo diario).
+  análisis del inventario (valorización a precio de venta, rotación y flujo diario).
 
 ---
 
@@ -184,11 +185,11 @@ necesitar cambios de arquitectura.
   - Botón “Actualizar dashboard” con spinner y toast de confirmación.
   - Alertas y badges con los 3 estados + matiz crítico.
   - Últimos movimientos con cantidad firmada calculada.
-  - Reposición con proveedor opcional.
+  - Reposición sugerida según stock mínimo.
 - `src/pages/search.tsx`
   - Búsqueda por SKU, código de barras o nombre con autofocus y Enter.
-  - Tarjeta de detalle con existencia, estado, mínimo, reorden, costo, precio,
-    proveedor, almacén y código de barras.
+  - Tarjeta de detalle con existencia, estado, mínimo, precio, almacén y código
+    de barras.
   - Resultados múltiples ordenados por coincidencia exacta y productos activos.
   - Acceso directo a registrar movimiento y a la ficha completa; estado vacío
     cuando no hay coincidencias.
@@ -253,8 +254,8 @@ necesitar cambios de arquitectura.
   - Nueva ruta `/buscar` con input `autoFocus` y búsqueda al presionar Enter.
   - Acepta SKU, código de barras o nombre; prioriza coincidencia exacta, luego
     prefijos y por último productos activos.
-  - Tarjeta de detalle con existencia actual, estado, mínimo, punto de reorden,
-    costo, precio, proveedor, almacén y código de barras.
+  - Tarjeta de detalle con existencia actual, estado, mínimo, precio, almacén y
+    código de barras.
   - Acceso directo contextual a movimiento (`Reponer stock` o `Registrar salida`)
     y a la ficha completa. Los productos inactivos no permiten mover stock.
   - Lista de coincidencias cuando hay más de un resultado y estado vacío amigable

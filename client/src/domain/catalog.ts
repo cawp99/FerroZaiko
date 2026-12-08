@@ -21,6 +21,27 @@ export function getCategoryMap(categories: Category[]): Map<string, string> {
   return new Map(categories.map((category) => [category.id, category.name]))
 }
 
+export interface CategoryGroup {
+  parent: Category
+  children: Category[]
+}
+
+/**
+ * Agrupa las categorías por su padre. Las categorías sin padre (o cuyo padre no
+ * está en la lista) se muestran como grupo raíz. El padre también es seleccionable
+ * porque `products.category_id` acepta cualquier nivel.
+ */
+export function getCategoryGroups(categories: Category[]): CategoryGroup[] {
+  const byId = new Map(categories.map((category) => [category.id, category]))
+  const roots = categories.filter(
+    (category) => !category.parentId || !byId.has(category.parentId),
+  )
+  return roots.map((parent) => ({
+    parent,
+    children: categories.filter((category) => category.parentId === parent.id),
+  }))
+}
+
 export const STATUS_META: Record<
   StockStatus,
   { label: string; tone: 'success' | 'warning' | 'error'; description: string }
@@ -70,18 +91,6 @@ export const MOVEMENT_META: Record<
     sign: '−',
     description: 'Corrige el conteo hacia abajo',
   },
-}
-
-export const MOVEMENT_REASONS: Record<MovementType, string[]> = {
-  ingreso: [
-    'Compra a proveedor',
-    'Devolución de cliente',
-    'Reposición de bodega',
-    'Ajuste de compra',
-  ],
-  salida: ['Venta mostrador', 'Consumo interno', 'Salida por garantía', 'Traslado a otra sucursal'],
-  ajuste_positivo: ['Conteo físico', 'Corrección de captura', 'Devolución a inventario'],
-  ajuste_negativo: ['Conteo físico', 'Merma', 'Producto dañado', 'Error de captura'],
 }
 
 export const UNIT_OPTIONS: { value: Unit; label: string }[] = [

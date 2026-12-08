@@ -18,6 +18,7 @@ import {
 export interface CategoryRow {
   id: number
   name: string
+  parent_id: number | null
 }
 
 export interface WarehouseRow {
@@ -36,6 +37,7 @@ export interface ProductRow {
   category_id: number
   unit_of_measure: string | null
   min_stock: number | string
+  sale_price: number | string | null
   is_active: boolean
 }
 
@@ -52,6 +54,8 @@ export interface MovementRow {
   warehouse_id: number | null
   movement_type: string | null
   quantity: number | string
+  unit_cost?: number | string | null
+  reference_type?: string | null
   stock_after?: number | string | null
   observations: string | null
   created_by: string | null
@@ -92,7 +96,11 @@ export function toBusinessDate(value: string): string {
 }
 
 export function toCategory(row: CategoryRow): Category {
-  return { id: String(row.id), name: row.name }
+  return {
+    id: String(row.id),
+    name: row.name,
+    parentId: row.parent_id === null ? undefined : String(row.parent_id),
+  }
 }
 
 export function toWarehouse(row: WarehouseRow): Warehouse {
@@ -108,6 +116,10 @@ export function toProduct(row: ProductRow): Product {
     categoryId: String(row.category_id),
     unit: toUnit(row.unit_of_measure),
     minStock: Number(row.min_stock),
+    price:
+      row.sale_price === null || row.sale_price === undefined
+        ? undefined
+        : Number(row.sale_price),
     active: row.is_active,
   }
 }
@@ -128,6 +140,9 @@ export function toMovement(row: MovementRow): Movement {
     type: row.movement_type as MovementType,
     quantity: Number(row.quantity),
     warehouseId: row.warehouse_id === null ? '' : String(row.warehouse_id),
+    unitCost:
+      row.unit_cost === null || row.unit_cost === undefined ? undefined : Number(row.unit_cost),
+    referenceType: row.reference_type ?? undefined,
     observations: row.observations ?? undefined,
     userId: row.created_by ?? '',
     movementDate: toBusinessDate(row.movement_date),

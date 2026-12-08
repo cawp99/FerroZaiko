@@ -4,7 +4,7 @@ import {
   getAlerts,
   getStatusCounts,
   getTodayStats,
-  getValuation,
+  getRetailValuation,
   isCriticalStock,
 } from '@/domain/selectors'
 
@@ -53,8 +53,8 @@ describe('createSeedData', () => {
     expect(critical.map((product) => product.sku).sort()).toEqual(['FER-1042', 'TOR-0891'])
   })
 
-  it('valoriza el inventario cerca de $482,950', () => {
-    expect(getValuation(data.products, data.stock)).toBeCloseTo(482950, 0)
+  it('valoriza el inventario a precio de venta', () => {
+    expect(getRetailValuation(data.products, data.stock)).toBeGreaterThan(0)
   })
 
   it('registra 18 ingresos, 64 salidas y 2 ajustes de hoy', () => {

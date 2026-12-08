@@ -109,6 +109,8 @@ export interface MovementReportRow {
   productName: string
   type: MovementType
   quantity: number
+  unitCost?: number
+  referenceType?: string
   stockAfter?: number
   observations?: string
   movementDate: string
@@ -131,6 +133,8 @@ interface ReportRpcRow {
   product_name: string | null
   movement_type: MovementType
   quantity: number | string
+  unit_cost: number | string | null
+  reference_type: string | null
   stock_after: number | string | null
   observations: string | null
   movement_date: string
@@ -178,6 +182,8 @@ export async function getMovementsReport(
         productName: row.product_name ?? '',
         type: row.movement_type,
         quantity: Number(row.quantity),
+        unitCost: row.unit_cost === null ? undefined : Number(row.unit_cost),
+        referenceType: row.reference_type ?? undefined,
         stockAfter: row.stock_after === null ? undefined : Number(row.stock_after),
         observations: row.observations ?? undefined,
         movementDate: toBusinessDate(row.business_date ?? row.movement_date),

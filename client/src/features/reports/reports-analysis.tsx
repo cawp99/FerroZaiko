@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BarChart3, Download, PackageMinus, RotateCcw, TrendingUp, Wallet } from 'lucide-react'
+import { BarChart3, Download, RotateCcw, TrendingUp, Wallet } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { buttonClass } from '@/components/ui/button-styles'
@@ -16,17 +16,16 @@ import {
   getLowRotation,
   getRetailValuation,
   getRotationIndex,
-  getShrinkage,
   getStockMap,
   getTopRotation,
   getTotalUnits,
-  getValuation,
 } from '@/domain/selectors'
 import { formatQuantity } from '@/domain/units'
 import { downloadCsv } from '@/lib/csv'
 import { formatCurrency, formatNumber, formatPercent } from '@/lib/format'
 import { useInventoryStore } from '@/store/useInventoryStore'
 import { useToastStore } from '@/store/useToastStore'
+import { isSupabaseDataSource } from '@/lib/supabase'
 
 const ANALYSIS_PERIODS = [
   { value: '7', label: '7 días' },
@@ -41,10 +40,6 @@ export function ReportsAnalysis() {
 
   const analysisPeriod = Number(analysisDays)
 
-  const valuation = useMemo(
-    () => getValuation(data.products, data.stock),
-    [data.products, data.stock],
-  )
   const retailValuation = useMemo(
     () => getRetailValuation(data.products, data.stock),
     [data.products, data.stock],
@@ -67,10 +62,6 @@ export function ReportsAnalysis() {
     () => getRotationIndex(data.stock, data.movements, Math.max(analysisPeriod, 1)),
     [analysisPeriod, data.movements, data.stock],
   )
-  const shrinkage = useMemo(
-    () => getShrinkage(data.products, data.movements, Math.max(analysisPeriod, 7)),
-    [analysisPeriod, data.movements, data.products],
-  )
   const coverage = useMemo(
     () => getDaysOfCoverage(data.stock, data.movements, Math.max(analysisPeriod, 1)),
     [analysisPeriod, data.movements, data.stock],
@@ -81,7 +72,7 @@ export function ReportsAnalysis() {
     const rows: Array<Array<string | number>> = [
       ['Reporte de inventario', `Periodo: últimos ${analysisPeriod} días`],
       [],
-      ['Categoría', 'SKUs', 'Óptimos', '% óptimo', 'Valor a costo'],
+      ['Categoría', 'SKUs', 'Óptimos', '% óptimo', 'Valor a precio de venta'],
       ...categoryStats.map((stat) => [
         getCategoryLabel(data.categories, stat.category.id),
         stat.skuCount,
@@ -93,9 +84,8 @@ export function ReportsAnalysis() {
       ['SKU', 'Producto', 'Unidades vendidas', 'Ingreso estimado'],
       ...topRotation.map((item) => [item.product.sku, item.product.name, item.qty, item.revenue]),
       [],
-      ['Valorización a costo', valuation],
       ['Valorización a precio de venta', retailValuation],
-      ['Merma estimada', shrinkage],
+      ['Unidades en existencia', totalUnits],
     ]
     downloadCsv('reporte-inventario.csv', rows)
     pushToast('Reporte de inventario exportado en CSV.')
@@ -107,7 +97,7 @@ export function ReportsAnalysis() {
         <div>
           <h2 className="text-lg font-semibold text-on-surface">Análisis del inventario</h2>
           <p className="text-sm text-on-surface-variant">
-            Rotación, valorización y merma calculadas a partir de los movimientos registrados.
+            Rotación y valorización calculadas a partir de los movimientos registrados.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -130,17 +120,15 @@ export function ReportsAnalysis() {
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         <KpiCard
-          label="Valorización a costo"
-          value={formatCurrency(valuation)}
+          label="Valor a precio de venta"
+          value={formatCurrency(retailValuation)}
           hint={`${formatNumber(totalUnits)} unidades en existencia`}
           icon={Wallet}
         />
         <KpiCard
-          label="Valor a precio de venta"
-          value={formatCurrency(retailValuation)}
-          hint={`Margen potencial ${formatPercent(
-            retailValuation > 0 ? (retailValuation - valuation) / retailValuation : 0,
-          )}`}
+          label="Unidades en existencia"
+          value={formatNumber(totalUnits)}
+          hint={`${formatNumber(data.products.filter((product) => product.active).length)} SKUs activos`}
           icon={TrendingUp}
           iconClassName="text-success"
         />
@@ -151,12 +139,10 @@ export function ReportsAnalysis() {
           icon={RotateCcw}
         />
         <KpiCard
-          label="Merma estimada"
-          value={formatCurrency(shrinkage)}
-          hint={`Ajustes negativos de ${analysisPeriod} días`}
-          icon={PackageMinus}
-          iconClassName="text-secondary"
-          valueClassName="text-secondary"
+          label="Cobertura estimada"
+          value={coverage === null ? '—' : `${formatNumber(coverage)} días`}
+          hint={`Con ventas de los últimos ${analysisPeriod} días`}
+          icon={RotateCcw}
         />
       </div>
 
@@ -188,11 +174,11 @@ export function ReportsAnalysis() {
         <Card className="flex flex-col gap-4 lg:col-span-5">
           <CardHeader
             title="Valor por categoría"
-            description="Distribución a costo de adquisición"
+            description="Distribución a precio de venta"
           />
           <div className="flex flex-col gap-3">
             {categoryStats.map((stat) => {
-              const share = valuation > 0 ? stat.value / valuation : 0
+              const share = retailValuation > 0 ? stat.value / retailValuation : 0
               return (
                 <div key={stat.category.id} className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-2">
@@ -310,7 +296,7 @@ export function ReportsAnalysis() {
           </span>
           <div>
             <h3 className="text-sm font-semibold text-on-surface">
-              Reporte generado con datos locales
+              Reporte generado con {isSupabaseDataSource ? 'Supabase' : 'datos locales'}
             </h3>
             <p className="text-xs text-on-surface-variant">
               Todas las cifras se derivan de los {formatNumber(data.movements.length)} movimientos y{' '}

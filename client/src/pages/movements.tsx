@@ -11,7 +11,7 @@ import { MovementBadge } from '@/components/domain/movement-badge'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Button } from '@/components/ui/button'
 import { buttonClass } from '@/components/ui/button-styles'
-import { MOVEMENT_META, MOVEMENT_REASONS } from '@/domain/catalog'
+import { MOVEMENT_META } from '@/domain/catalog'
 import { getTodayStats } from '@/domain/selectors'
 import { localDateKey, parseMovementDate, signedQuantity } from '@/domain/movements'
 import { formatNumber, formatRelativeDay } from '@/lib/format'
@@ -68,8 +68,7 @@ export function MovementsPage() {
           product?.sku.toLowerCase().includes(term) ||
           product?.name.toLowerCase().includes(term) ||
           movement.folio.toLowerCase().includes(term) ||
-          (movement.reason ?? '').toLowerCase().includes(term) ||
-          movement.reference?.toLowerCase().includes(term)
+          (movement.referenceType ?? '').toLowerCase().includes(term)
         )
       })
       .sort((a, b) => {
@@ -91,7 +90,6 @@ export function MovementsPage() {
         'Producto',
         'Cantidad',
         'Unidad',
-        'Motivo',
         'Referencia',
         'Responsable',
       ],
@@ -105,8 +103,7 @@ export function MovementsPage() {
           product?.name ?? '',
           signedQuantity(movement),
           product?.unit ?? '',
-          movement.reason ?? '',
-          movement.reference ?? '',
+          movement.referenceType ?? '',
           userMap.get(movement.userId)?.name ?? '',
         ]
       }),
@@ -182,15 +179,10 @@ export function MovementsPage() {
       },
     },
     {
-      key: 'reason',
-      header: 'Motivo',
+      key: 'reference',
+      header: 'Referencia',
       render: (movement) => (
-        <div className="flex flex-col gap-0.5">
-          <span className="text-sm text-on-surface">{movement.reason ?? 'Sin motivo'}</span>
-          {movement.reference ? (
-            <span className="text-xs text-on-surface-variant">{movement.reference}</span>
-          ) : null}
-        </div>
+        <span className="text-sm text-on-surface">{movement.referenceType ?? '—'}</span>
       ),
     },
     {
@@ -326,8 +318,7 @@ export function MovementsPage() {
                 <span className="text-sm font-medium text-on-surface">{product?.name}</span>
                 <div className="flex items-center justify-between text-xs text-on-surface-variant">
                   <span>
-                    {formatRelativeDay(parseMovementDate(movement.movementDate), now)} ·{' '}
-                    {movement.reason ?? 'Sin motivo'}
+                    {formatRelativeDay(parseMovementDate(movement.movementDate), now)}
                   </span>
                   <span className="font-mono tabular-nums">
                     {formatSignedQuantity(signedQuantity(movement), product?.unit ?? 'pieza')}
@@ -347,22 +338,17 @@ export function MovementsPage() {
         />
       </section>
 
-      <Card className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-semibold text-on-surface">Motivos disponibles</h2>
-          <p className="mt-1 text-xs text-on-surface-variant">
-            {MOVEMENT_REASONS.ingreso.length} de ingreso · {MOVEMENT_REASONS.salida.length} de
-            salida ·{' '}
-            {MOVEMENT_REASONS.ajuste_positivo.length + MOVEMENT_REASONS.ajuste_negativo.length} de
-            ajuste
+      {import.meta.env.DEV ? (
+        <Card className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-on-surface-variant">
+            Los movimientos se registran contra el almacén seleccionado y quedan auditados en el
+            historial.
           </p>
-        </div>
-        {import.meta.env.DEV ? (
           <Link to="/styleguide" className={buttonClass('tertiary', 'sm')}>
             Ver sistema de diseño
           </Link>
-        ) : null}
-      </Card>
+        </Card>
+      ) : null}
     </div>
   )
 }

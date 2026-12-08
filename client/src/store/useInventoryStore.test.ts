@@ -22,9 +22,6 @@ describe('useInventoryStore.createMovement', () => {
       type: 'ingreso',
       quantity: 10,
       movementDate: today(),
-      reason: 'Compra a proveedor',
-      reference: 'Factura Prov. #4412',
-      userId: 'u-carlos',
     })
 
     expect(result.ok).toBe(true)
@@ -52,8 +49,6 @@ describe('useInventoryStore.createMovement', () => {
       type: 'salida',
       quantity: 99,
       movementDate: today(),
-      reason: 'Venta mostrador',
-      userId: 'u-laura',
     })
     expect(result.ok).toBe(false)
     if (result.ok) return
@@ -70,8 +65,6 @@ describe('useInventoryStore.createMovement', () => {
       type: 'ajuste_negativo',
       quantity: 4,
       movementDate: today(),
-      reason: 'Conteo físico',
-      userId: 'u-carlos',
     })
     expect(result.ok).toBe(true)
     const after = useInventoryStore.getState().data
@@ -85,8 +78,6 @@ describe('useInventoryStore.createMovement', () => {
       type: 'ingreso',
       quantity: 1,
       movementDate: today(),
-      reason: 'Compra a proveedor',
-      userId: 'u-carlos',
     })
     expect(missing.ok).toBe(false)
 
@@ -96,8 +87,6 @@ describe('useInventoryStore.createMovement', () => {
       type: 'salida',
       quantity: 0,
       movementDate: today(),
-      reason: 'Venta mostrador',
-      userId: 'u-carlos',
     })
     expect(invalid.ok).toBe(false)
   })

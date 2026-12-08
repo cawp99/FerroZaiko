@@ -9,8 +9,9 @@ import type {
   ProductInput,
   StockRecord,
 } from '@/domain/types'
-import { createSeedData } from '@/data/seed'
 import { localRepository } from '@/data/localRepository'
+import { supabaseRepository } from '@/data/supabaseRepository'
+import { ensureDevSession, isSupabaseDataSource } from '@/lib/supabase'
 import type { InventoryRepository, RepoResult } from '@/data/repository'
 
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
@@ -28,7 +29,25 @@ interface InventoryState {
   toggleProductActive: (productId: string) => Promise<RepoResult<void>>
 }
 
-const repository: InventoryRepository = localRepository
+const USE_SUPABASE = isSupabaseDataSource
+const repository: InventoryRepository = USE_SUPABASE ? supabaseRepository : localRepository
+
+async function prepareRepository(): Promise<void> {
+  if (USE_SUPABASE) await ensureDevSession()
+}
+
+/** Estado inicial vacío: nunca se muestran datos de demostración hasta que el repositorio responda. */
+function createEmptyData(): AppData {
+  return {
+    version: 0,
+    categories: [],
+    warehouses: [],
+    products: [],
+    stock: [],
+    movements: [],
+    users: [],
+  }
+}
 
 function defaultWarehouseId(data: AppData): string {
   return (
@@ -89,7 +108,7 @@ function appendMovement(data: AppData, movement: Movement): AppData {
 }
 
 export const useInventoryStore = create<InventoryState>((set, get) => ({
-  data: createSeedData(),
+  data: createEmptyData(),
   status: 'idle',
   error: null,
   isRefreshing: false,
@@ -99,10 +118,17 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
     if (state.status === 'loading' || state.status === 'ready') return
     set({ status: 'loading', error: null })
     try {
+      await prepareRepository()
       const data = await repository.getSnapshot()
       set({ data, status: 'ready', error: null })
-    } catch {
-      set({ status: 'error', error: 'No se pudieron cargar los datos.' })
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : ''
+      set({
+        status: 'error',
+        error: detail
+          ? `No se pudieron cargar los datos: ${detail}`
+          : 'No se pudieron cargar los datos.',
+      })
     }
   },
 
@@ -110,10 +136,12 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
     if (get().isRefreshing) return
     set({ isRefreshing: true })
     try {
+      await prepareRepository()
       const data = await repository.getSnapshot()
       set({ data, status: 'ready', error: null })
-    } catch {
-      set({ error: 'No se pudieron actualizar los datos.' })
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : ''
+      set({ error: detail ? `No se pudieron actualizar los datos: ${detail}` : 'No se pudieron actualizar los datos.' })
     } finally {
       set({ isRefreshing: false })
     }

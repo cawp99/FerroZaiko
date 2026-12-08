@@ -81,12 +81,7 @@ function normalizeProductInput(input: ProductInput) {
     unit: input.unit,
     categoryId: input.categoryId,
     minStock: input.minStock,
-    brand: input.brand?.trim() || undefined,
-    supplierId: input.supplierId?.trim() || undefined,
-    cost: input.cost,
     price: input.price,
-    reorderPoint: input.reorderPoint,
-    reorderQty: input.reorderQty,
     barcode: input.barcode?.trim() || undefined,
     active: input.active ?? true,
   }
@@ -104,9 +99,6 @@ function validateProductInput(input: ReturnType<typeof normalizeProductInput>, d
       message: 'El stock mínimo debe ser un entero mayor o igual a cero.',
     }
   }
-  if (input.cost !== undefined && (!Number.isFinite(input.cost) || input.cost < 0)) {
-    return { code: 'VALIDATION' as const, message: 'El costo no puede ser negativo.' }
-  }
   if (input.price !== undefined && (!Number.isFinite(input.price) || input.price < 0)) {
     return { code: 'VALIDATION' as const, message: 'El precio no puede ser negativo.' }
   }
@@ -121,12 +113,7 @@ function buildProduct(id: string, input: ReturnType<typeof normalizeProductInput
     unit: input.unit,
     categoryId: input.categoryId,
     minStock: input.minStock,
-    brand: input.brand,
-    supplierId: input.supplierId,
-    cost: input.cost,
     price: input.price,
-    reorderPoint: input.reorderPoint,
-    reorderQty: input.reorderQty,
     barcode: input.barcode,
     active: input.active,
   }
@@ -283,6 +270,15 @@ export const localRepository: InventoryRepository = {
         error: { code: 'VALIDATION', message: 'La cantidad debe ser mayor que cero.' },
       }
     }
+    if (
+      input.unitCost !== undefined &&
+      (!Number.isFinite(input.unitCost) || input.unitCost < 0)
+    ) {
+      return {
+        ok: false,
+        error: { code: 'VALIDATION', message: 'El costo unitario no puede ser negativo.' },
+      }
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.movementDate)) {
       return {
         ok: false,
@@ -325,10 +321,10 @@ export const localRepository: InventoryRepository = {
       type: input.type,
       quantity,
       warehouseId,
-      reason: input.reason?.trim() || undefined,
-      reference: input.reference?.trim() || undefined,
+      unitCost: input.unitCost,
+      referenceType: input.referenceType?.trim() || undefined,
       observations: input.observations?.trim() || undefined,
-      userId: input.userId ?? data.users[0]?.id ?? 'demo',
+      userId: data.users[0]?.id ?? 'demo',
       movementDate: input.movementDate,
       createdAt: new Date().toISOString(),
     }

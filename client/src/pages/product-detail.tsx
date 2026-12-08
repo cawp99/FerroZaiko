@@ -22,7 +22,7 @@ import {
   getStockByWarehouse,
   getStockTotal,
   getStatus,
-  getValuation,
+  getRetailValuation,
   isCriticalStock,
 } from '@/domain/selectors'
 import { formatCurrency, formatDateTime, formatNumber, formatPercent } from '@/lib/format'
@@ -48,10 +48,7 @@ export function ProductDetailPage() {
     () => new Map(data.warehouses.map((warehouse) => [warehouse.id, warehouse])),
     [data.warehouses],
   )
-  const supplierMap = useMemo(
-    () => new Map(data.suppliers.map((supplier) => [supplier.id, supplier])),
-    [data.suppliers],
-  )
+
   const userMap = useMemo(() => new Map(data.users.map((user) => [user.id, user])), [data.users])
 
   const total = product ? getStockTotal(data.stock, product.id) : 0
@@ -62,7 +59,7 @@ export function ProductDetailPage() {
     [data.movements, product, total],
   )
   const rows = useMemo(() => [...kardex].reverse(), [kardex])
-  const stockValue = product ? total * (product.cost ?? 0) : 0
+  const stockValue = product ? total * (product.price ?? 0) : 0
   const coverage = product ? (product.minStock > 0 ? total / product.minStock : 0) : 0
   const recentSales = product
     ? data.movements.filter(
@@ -71,7 +68,7 @@ export function ProductDetailPage() {
     : 0
   const valuationShare =
     product && data.products.length > 0
-      ? stockValue / Math.max(1, getValuation(data.products, data.stock))
+      ? stockValue / Math.max(1, getRetailValuation(data.products, data.stock))
       : 0
 
   if (!product) {
@@ -111,9 +108,7 @@ export function ProductDetailPage() {
             )}
           </div>
           <p className="font-mono text-sm text-on-surface-variant">
-            {product.sku}
-            {product.brand ? ` · ${product.brand}` : ''} ·{' '}
-            {getCategoryLabel(data.categories, product.categoryId)}
+            {product.sku} · {getCategoryLabel(data.categories, product.categoryId)}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -144,7 +139,7 @@ export function ProductDetailPage() {
           </span>
         </Card>
         <Card className="flex flex-col gap-1">
-          <span className="text-xs text-on-surface-variant">Valor a costo</span>
+          <span className="text-xs text-on-surface-variant">Valor a precio de venta</span>
           <span className="font-mono text-2xl font-semibold tabular-nums text-on-surface">
             {formatCurrency(stockValue)}
           </span>
@@ -175,43 +170,14 @@ export function ProductDetailPage() {
           <h3 className="text-base font-semibold text-on-surface">Ficha del producto</h3>
           <dl className="flex flex-col gap-3 text-sm">
             <Row
-              label="Costo unitario"
-              value={product.cost === undefined ? '—' : formatCurrency(product.cost)}
-              mono
-            />
-            <Row
               label="Precio de venta"
               value={product.price === undefined ? '—' : formatCurrency(product.price)}
               mono
             />
+            <Row label="Unidad de medida" value={product.unit} />
             <Row
-              label="Proveedor"
-              value={product.supplierId ? (supplierMap.get(product.supplierId)?.name ?? '—') : '—'}
-            />
-            <Row
-              label="Tiempo de entrega"
-              value={
-                product.supplierId
-                  ? `${supplierMap.get(product.supplierId)?.leadTimeDays ?? '—'} días`
-                  : '—'
-              }
-            />
-            <Row
-              label="Punto de reorden"
-              value={
-                product.reorderPoint === undefined
-                  ? '—'
-                  : formatQuantity(product.reorderPoint, product.unit)
-              }
-              mono
-            />
-            <Row
-              label="Cantidad de reorden"
-              value={
-                product.reorderQty === undefined
-                  ? '—'
-                  : formatQuantity(product.reorderQty, product.unit)
-              }
+              label="Stock mínimo"
+              value={formatQuantity(product.minStock, product.unit)}
               mono
             />
             <Row label="Código de barras" value={product.barcode ?? '—'} mono />
@@ -333,7 +299,7 @@ export function ProductDetailPage() {
                     Tipo
                   </th>
                   <th scope="col" className="px-4 py-3">
-                    Motivo
+                    Referencia
                   </th>
                   <th scope="col" className="px-4 py-3 text-right">
                     Cantidad
@@ -359,16 +325,9 @@ export function ProductDetailPage() {
                       <MovementBadge type={row.movement.type} />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="flex flex-col gap-0.5">
-                        <span className="text-sm text-on-surface">
-                          {row.movement.reason ?? 'Sin motivo'}
-                        </span>
-                        {row.movement.reference ? (
-                          <span className="text-xs text-on-surface-variant">
-                            {row.movement.reference}
-                          </span>
-                        ) : null}
-                      </div>
+                      <span className="text-sm text-on-surface">
+                        {row.movement.referenceType ?? 'Sin referencia'}
+                      </span>
                     </td>
                     <td
                       className={

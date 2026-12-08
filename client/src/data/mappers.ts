@@ -8,15 +8,10 @@ export interface ProductRow {
   id: string
   sku: string
   name: string
-  brand: string | null
   category_id: string
-  supplier_id: string | null
   unit: Unit
-  cost: number | null
-  price: number | null
+  sale_price: number | null
   min_stock: number
-  reorder_point: number | null
-  reorder_qty: number | null
   barcode: string | null
   active: boolean
 }
@@ -34,8 +29,8 @@ export interface MovementRow {
   type: MovementType
   quantity: number
   warehouse_id: string
-  reason: string | null
-  reference: string | null
+  unit_cost: number | null
+  reference_type: string | null
   observations: string | null
   created_by: string
   movement_date: string
@@ -47,15 +42,10 @@ export function toProduct(row: ProductRow): Product {
     id: row.id,
     sku: row.sku,
     name: row.name,
-    brand: row.brand ?? undefined,
     categoryId: row.category_id,
-    supplierId: row.supplier_id ?? undefined,
     unit: row.unit,
-    cost: row.cost ?? undefined,
-    price: row.price ?? undefined,
+    price: row.sale_price ?? undefined,
     minStock: row.min_stock,
-    reorderPoint: row.reorder_point ?? undefined,
-    reorderQty: row.reorder_qty ?? undefined,
     barcode: row.barcode ?? undefined,
     active: row.active,
   }
@@ -77,8 +67,8 @@ export function toMovement(row: MovementRow): Movement {
     type: row.type,
     quantity: row.quantity,
     warehouseId: row.warehouse_id,
-    reason: row.reason ?? undefined,
-    reference: row.reference ?? undefined,
+    unitCost: row.unit_cost ?? undefined,
+    referenceType: row.reference_type ?? undefined,
     observations: row.observations ?? undefined,
     userId: row.created_by,
     movementDate: row.movement_date,

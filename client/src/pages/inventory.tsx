@@ -91,7 +91,6 @@ export function InventoryPage() {
         return (
           product.sku.toLowerCase().includes(term) ||
           product.name.toLowerCase().includes(term) ||
-          (product.brand ?? '').toLowerCase().includes(term) ||
           (product.barcode ?? '').includes(term)
         )
       })

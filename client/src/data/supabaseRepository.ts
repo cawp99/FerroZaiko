@@ -3,7 +3,6 @@ import { getSupabase } from '@/lib/supabase'
 import type {
   AppData,
   Category,
-  MovementInput,
   MovementResult,
   Product,
   ProductInput,
@@ -34,9 +33,9 @@ const PAGE_SIZE = 1000
 const SNAPSHOT_VERSION = 1
 
 const PRODUCT_COLUMNS =
-  'id, sku, name, barcode, category_id, unit_of_measure, min_stock, is_active'
+  'id, sku, name, barcode, category_id, unit_of_measure, min_stock, sale_price, is_active'
 const MOVEMENT_COLUMNS =
-  'id, folio, product_id, warehouse_id, movement_type, quantity, stock_after, observations, created_by, movement_date, created_at'
+  'id, folio, product_id, warehouse_id, movement_type, quantity, unit_cost, reference_type, stock_after, observations, created_by, movement_date, created_at'
 
 type QueryResult = { data: unknown; error: SupabaseLikeError | null }
 
@@ -88,6 +87,7 @@ interface NormalizedProduct {
   name: string
   unit: ProductInput['unit']
   minStock: number
+  price: number | null
   barcode: string | null
 }
 
@@ -97,6 +97,7 @@ function normalizeProduct(input: ProductInput): NormalizedProduct {
     name: input.name.trim(),
     unit: input.unit,
     minStock: input.minStock,
+    price: input.price ?? null,
     barcode: input.barcode?.trim() || null,
   }
 }
@@ -107,17 +108,10 @@ function validateProduct(input: NormalizedProduct): string | null {
   if (!Number.isInteger(input.minStock) || input.minStock < 0) {
     return 'El stock mínimo debe ser un entero mayor o igual a cero.'
   }
+  if (input.price !== null && (!Number.isFinite(input.price) || input.price < 0)) {
+    return 'El precio no puede ser negativo.'
+  }
   return null
-}
-
-/** Texto único para `observations`: la RPC no tiene columnas reason/reference. */
-function composeObservations(input: MovementInput): string | null {
-  const parts = [
-    input.reason?.trim(),
-    input.reference?.trim() ? `Ref: ${input.reference.trim()}` : undefined,
-    input.observations?.trim(),
-  ].filter((part): part is string => Boolean(part))
-  return parts.length > 0 ? parts.join(' · ') : null
 }
 
 /**
@@ -142,14 +136,18 @@ export function createSupabaseRepository(
     if (!name) return fail('VALIDATION', 'El nombre del grupo es obligatorio.')
 
     const findByName = async () =>
-      client.from('categories').select('id, name').ilike('name', escapeLike(name)).limit(1)
+      client.from('categories').select('id, name, parent_id').ilike('name', escapeLike(name)).limit(1)
 
     const found = await findByName()
     if (found.error) return { ok: false, error: translateDbError(found.error) }
     const existing = (found.data as CategoryRow[] | null)?.[0]
     if (existing) return { ok: true, data: existing }
 
-    const created = await client.from('categories').insert({ name }).select('id, name').single()
+    const created = await client
+      .from('categories')
+      .insert({ name })
+      .select('id, name, parent_id')
+      .single()
     if (created.error) {
       // Otra sesión creó el mismo grupo entre la búsqueda y el insert.
       if (created.error.code === '23505') {
@@ -173,7 +171,7 @@ export function createSupabaseRepository(
       const client = getClient()
       const [categories, warehouses, products, balances, movements, session] = await Promise.all([
         fetchAll<CategoryRow>((from, to) =>
-          client.from('categories').select('id, name').order('name').range(from, to),
+          client.from('categories').select('id, name, parent_id').order('name').range(from, to),
         ),
         fetchAll<WarehouseRow>((from, to) =>
           client
@@ -203,7 +201,6 @@ export function createSupabaseRepository(
       return {
         version: SNAPSHOT_VERSION,
         categories: categories.map(toCategory),
-        suppliers: [],
         warehouses: warehouses.filter((row) => row.is_active !== false).map(toWarehouse),
         products: products.map(toProduct),
         stock: balances.map(toStockRecord),
@@ -232,6 +229,7 @@ export function createSupabaseRepository(
           unit_of_measure: normalized.unit,
           category_id: category.data,
           min_stock: normalized.minStock,
+          sale_price: normalized.price,
           barcode: normalized.barcode,
           is_active: input.active ?? true,
         })
@@ -263,6 +261,7 @@ export function createSupabaseRepository(
           unit_of_measure: normalized.unit,
           category_id: category.data,
           min_stock: normalized.minStock,
+          sale_price: normalized.price,
           barcode: normalized.barcode,
         })
         .eq('id', productId)
@@ -305,6 +304,11 @@ export function createSupabaseRepository(
         return fail('VALIDATION', 'La cantidad debe ser mayor que cero.')
       }
       const warehouseId = input.warehouseId ? Number(input.warehouseId) : null
+      const unitCost =
+        input.unitCost === undefined || !Number.isFinite(input.unitCost) ? null : input.unitCost
+      if (unitCost !== null && unitCost < 0) {
+        return fail('VALIDATION', 'El costo unitario no puede ser negativo.')
+      }
 
       const { data, error } = await client.rpc('register_inventory_movement', {
         p_product_id: productId,
@@ -312,7 +316,9 @@ export function createSupabaseRepository(
         p_quantity: quantity,
         p_movement_date: input.movementDate,
         p_warehouse_id: warehouseId,
-        p_observations: composeObservations(input),
+        p_observations: input.observations?.trim() || null,
+        p_unit_cost: unitCost,
+        p_reference_type: input.referenceType?.trim() || null,
       })
 
       if (error) return { ok: false, error: translateRpcError(error) }

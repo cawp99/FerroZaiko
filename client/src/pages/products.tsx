@@ -51,7 +51,6 @@ export function ProductsPage() {
         return (
           product.sku.toLowerCase().includes(term) ||
           product.name.toLowerCase().includes(term) ||
-          (product.brand ?? '').toLowerCase().includes(term) ||
           (product.barcode ?? '').includes(term)
         )
       })
@@ -101,7 +100,7 @@ export function ProductsPage() {
             {row.product.name}
           </Link>
           <span className="text-xs text-on-surface-variant">
-            {row.product.brand ?? 'Sin marca'}
+            {row.product.barcode ?? 'Sin código de barras'}
           </span>
         </div>
       ),
@@ -119,18 +118,6 @@ export function ProductsPage() {
       key: 'unit',
       header: 'Unidad',
       render: (row) => <span className="text-sm text-on-surface-variant">{row.product.unit}</span>,
-    },
-    {
-      key: 'cost',
-      header: 'Costo',
-      align: 'right',
-      sortable: true,
-      sortValue: (row) => row.product.cost ?? 0,
-      render: (row) => (
-        <span className="font-mono text-sm tabular-nums text-on-surface-variant">
-          {row.product.cost === undefined ? '—' : formatCurrency(row.product.cost)}
-        </span>
-      ),
     },
     {
       key: 'price',
@@ -245,7 +232,7 @@ export function ProductsPage() {
             <SearchInput
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar SKU, producto o marca..."
+              placeholder="Buscar SKU, producto o código de barras..."
               aria-label="Buscar productos"
               wrapperClassName="w-full sm:w-80"
             />

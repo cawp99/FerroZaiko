@@ -26,13 +26,8 @@ export type UserRole = 'dueno' | 'almacen' | 'mostrador'
 export interface Category {
   id: string
   name: string
-}
-
-export interface Supplier {
-  id: string
-  name: string
-  leadTimeDays: number
-  contact?: string
+  /** Categoría padre cuando es una subcategoría. */
+  parentId?: string
 }
 
 export interface Warehouse {
@@ -41,19 +36,15 @@ export interface Warehouse {
   isDefault: boolean
 }
 
+/** Refleja 1:1 las columnas de `products` en Supabase. */
 export interface Product {
   id: string
   sku: string
   name: string
-  brand?: string
   categoryId: string
-  supplierId?: string
   unit: Unit
-  cost?: number
-  price?: number
   minStock: number
-  reorderPoint?: number
-  reorderQty?: number
+  price?: number
   barcode?: string
   active: boolean
 }
@@ -64,6 +55,7 @@ export interface StockRecord {
   qty: number
 }
 
+/** Refleja 1:1 las columnas de `inventory_movements` en Supabase. */
 export interface Movement {
   id: string
   folio: string
@@ -72,8 +64,9 @@ export interface Movement {
   /** Cantidad siempre positiva. El signo se deriva del tipo. */
   quantity: number
   warehouseId: string
-  reason?: string
-  reference?: string
+  unitCost?: number
+  /** Texto libre que identifica el documento de referencia (factura, ticket, etc.). */
+  referenceType?: string
   observations?: string
   userId: string
   /** Fecha de negocio en formato YYYY-MM-DD. */
@@ -92,7 +85,6 @@ export interface User {
 export interface AppData {
   version: number
   categories: Category[]
-  suppliers: Supplier[]
   warehouses: Warehouse[]
   products: Product[]
   stock: StockRecord[]
@@ -108,10 +100,10 @@ export interface MovementInput {
   /** Fecha de negocio en formato YYYY-MM-DD. */
   movementDate: string
   warehouseId?: string
-  reason?: string
-  reference?: string
+  unitCost?: number
+  /** Texto libre de referencia (factura, remisión, ticket...). */
+  referenceType?: string
   observations?: string
-  userId?: string
 }
 
 export interface ProductInput {
@@ -120,12 +112,7 @@ export interface ProductInput {
   unit: Unit
   categoryId: string
   minStock: number
-  brand?: string
-  supplierId?: string
-  cost?: number
   price?: number
-  reorderPoint?: number
-  reorderQty?: number
   barcode?: string
   active?: boolean
 }

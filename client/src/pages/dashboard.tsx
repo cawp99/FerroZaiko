@@ -23,7 +23,7 @@ import {
   getStatusForProduct,
   getStockMap,
   getTodayStats,
-  getValuation,
+  getRetailValuation,
   isCriticalStock,
 } from '@/domain/selectors'
 import { formatCurrency, formatNumber, formatPercent, formatTime } from '@/lib/format'
@@ -44,7 +44,7 @@ export function DashboardPage() {
 
   const stockMap = useMemo(() => getStockMap(data.stock), [data.stock])
   const valuation = useMemo(
-    () => getValuation(data.products, data.stock),
+    () => getRetailValuation(data.products, data.stock),
     [data.products, data.stock],
   )
   const today = useMemo(() => getTodayStats(data.movements), [data.movements])
@@ -74,10 +74,6 @@ export function DashboardPage() {
     [data.products],
   )
   const userMap = useMemo(() => new Map(data.users.map((user) => [user.id, user])), [data.users])
-  const supplierMap = useMemo(
-    () => new Map(data.suppliers.map((supplier) => [supplier.id, supplier])),
-    [data.suppliers],
-  )
 
   const handleRefresh = async () => {
     await refresh()
@@ -90,15 +86,14 @@ export function DashboardPage() {
       return
     }
     const rows: Array<Array<string | number>> = [
-      ['SKU', 'Producto', 'Existencia', 'Mínimo', 'Sugerido', 'Unidad', 'Proveedor'],
+      ['SKU', 'Producto', 'Existencia', 'Mínimo', 'Sugerido', 'Unidad'],
       ...alerts.map((product) => [
         product.sku,
         product.name,
         stockMap.get(product.id) ?? 0,
         product.minStock,
-        Math.max(product.reorderQty ?? 0, product.minStock - (stockMap.get(product.id) ?? 0)),
+        Math.max(product.minStock - (stockMap.get(product.id) ?? 0), 0),
         product.unit,
-        product.supplierId ? (supplierMap.get(product.supplierId)?.name ?? '') : '',
       ]),
     ]
     downloadCsv('orden-reposicion.csv', rows)
@@ -180,7 +175,7 @@ export function DashboardPage() {
         <KpiCard
           label="Total de productos"
           value={formatNumber(activeProducts)}
-          hint={`${data.categories.length} categorías · ${formatCurrency(valuation)} valorizado`}
+          hint={`${data.categories.length} categorías · ${formatCurrency(valuation)} a precio de venta`}
           icon={Boxes}
         />
         <KpiCard

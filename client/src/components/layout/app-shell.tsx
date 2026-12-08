@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
+import { AlertTriangle, Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { ToastViewport } from '@/components/ui/toast'
 import { useInventoryStore } from '@/store/useInventoryStore'
 import { useThemeStore } from '@/store/useThemeStore'
@@ -9,6 +11,8 @@ import { Topbar } from './topbar'
 export function AppShell() {
   const initialize = useInventoryStore((state) => state.initialize)
   const initializeTheme = useThemeStore((state) => state.initialize)
+  const status = useInventoryStore((state) => state.status)
+  const error = useInventoryStore((state) => state.error)
   const [mobileOpen, setMobileOpen] = useState(false)
 
   useEffect(() => {
@@ -28,6 +32,30 @@ export function AppShell() {
       document.body.style.overflow = ''
     }
   }, [mobileOpen])
+
+  if (status === 'idle' || status === 'loading') {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-surface-low px-4 text-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden />
+        <p className="text-sm text-on-surface-variant">Cargando datos…</p>
+      </div>
+    )
+  }
+
+  if (status === 'error') {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface-low px-4 text-center">
+        <AlertTriangle className="h-8 w-8 text-error" aria-hidden />
+        <div className="flex max-w-md flex-col gap-1">
+          <h1 className="text-lg font-semibold text-on-surface">
+            No se pudieron cargar los datos
+          </h1>
+          <p className="text-sm text-on-surface-variant">{error ?? 'Intenta de nuevo.'}</p>
+        </div>
+        <Button onClick={() => void initialize()}>Reintentar</Button>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-surface-low text-on-surface">

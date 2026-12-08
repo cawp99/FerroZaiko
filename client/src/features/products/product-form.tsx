@@ -3,38 +3,24 @@ import { z } from 'zod'
 import { Modal } from '@/components/ui/modal'
 import { Field, Input, Select } from '@/components/ui/field'
 import { Button } from '@/components/ui/button'
-import { UNIT_OPTIONS } from '@/domain/catalog'
+import { UNIT_OPTIONS, getCategoryGroups } from '@/domain/catalog'
 import { useInventoryStore } from '@/store/useInventoryStore'
 import { useToastStore } from '@/store/useToastStore'
 import type { Product, ProductInput, Unit } from '@/domain/types'
 
-const productSchema = z
-  .object({
-    sku: z
-      .string()
-      .trim()
-      .min(3, 'El SKU debe tener al menos 3 caracteres.')
-      .regex(/^[A-Za-z0-9-]+$/, 'Usa letras, números y guiones.'),
-    name: z.string().trim().min(3, 'El nombre debe tener al menos 3 caracteres.'),
-    categoryId: z.string().min(1, 'Selecciona un grupo.'),
-    unit: z.enum(['pieza', 'caja', 'bulto', 'tramo', 'cubeta', 'metro']),
-    minStock: z.number().int().min(0, 'El mínimo no puede ser negativo.'),
-    brand: z.string().trim().optional(),
-    supplierId: z.string().optional(),
-    cost: z.number().min(0, 'El costo no puede ser negativo.').optional(),
-    price: z.number().min(0, 'El precio no puede ser negativo.').optional(),
-    reorderPoint: z.number().int().min(0, 'El punto de reorden no puede ser negativo.').optional(),
-    reorderQty: z.number().int().min(0, 'La cantidad de reorden no puede ser negativa.').optional(),
-    barcode: z.string().trim().optional(),
-  })
-  .refine(
-    (values) =>
-      values.cost === undefined || values.price === undefined || values.price >= values.cost,
-    {
-      message: 'El precio de venta debe ser mayor o igual al costo.',
-      path: ['price'],
-    },
-  )
+const productSchema = z.object({
+  sku: z
+    .string()
+    .trim()
+    .min(3, 'El SKU debe tener al menos 3 caracteres.')
+    .regex(/^[A-Za-z0-9-]+$/, 'Usa letras, números y guiones.'),
+  name: z.string().trim().min(3, 'El nombre debe tener al menos 3 caracteres.'),
+  categoryId: z.string().min(1, 'Selecciona un grupo.'),
+  unit: z.enum(['pieza', 'caja', 'bulto', 'tramo', 'cubeta', 'metro']),
+  minStock: z.number().int().min(0, 'El mínimo no puede ser negativo.'),
+  price: z.number().min(0, 'El precio no puede ser negativo.').optional(),
+  barcode: z.string().trim().optional(),
+})
 
 type FormValues = z.infer<typeof productSchema>
 
@@ -45,12 +31,7 @@ function emptyValues(categoryId: string): FormValues {
     categoryId,
     unit: 'pieza',
     minStock: 0,
-    brand: '',
-    supplierId: '',
-    cost: undefined,
     price: undefined,
-    reorderPoint: undefined,
-    reorderQty: undefined,
     barcode: '',
   }
 }
@@ -74,12 +55,7 @@ export function ProductForm({ open, product, onClose }: ProductFormProps) {
       categoryId: product.categoryId,
       unit: product.unit,
       minStock: product.minStock,
-      brand: product.brand ?? '',
-      supplierId: product.supplierId ?? '',
-      cost: product.cost,
       price: product.price,
-      reorderPoint: product.reorderPoint,
-      reorderQty: product.reorderQty,
       barcode: product.barcode ?? '',
     }
   }, [data.categories, product])
@@ -106,12 +82,7 @@ export function ProductForm({ open, product, onClose }: ProductFormProps) {
               categoryId: values.categoryId,
               unit: values.unit,
               minStock: values.minStock,
-              brand: values.brand?.trim() || undefined,
-              supplierId: values.supplierId || undefined,
-              cost: values.cost,
               price: values.price,
-              reorderPoint: values.reorderPoint,
-              reorderQty: values.reorderQty,
               barcode: values.barcode?.trim() || undefined,
               active: product?.active ?? true,
             }
@@ -145,6 +116,11 @@ function ProductFormFields({
   const [errors, setErrors] = useState<Partial<Record<keyof FormValues, string>>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const categoryGroups = useMemo(
+    () => getCategoryGroups(data.categories),
+    [data.categories],
+  )
 
   const update = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
     setValues((current) => ({ ...current, [key]: value }))
@@ -207,11 +183,22 @@ function ProductFormFields({
             value={values.categoryId}
             onChange={(event) => update('categoryId', event.target.value)}
           >
-            {data.categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
+            {categoryGroups.map(({ parent, children }) =>
+              children.length > 0 ? (
+                <optgroup key={parent.id} label={parent.name}>
+                  <option value={parent.id}>{parent.name} (general)</option>
+                  {children.map((child) => (
+                    <option key={child.id} value={child.id}>
+                      {child.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : (
+                <option key={parent.id} value={parent.id}>
+                  {parent.name}
+                </option>
+              ),
+            )}
           </Select>
         </Field>
         <Field label="Unidad de medida" htmlFor="unit" required>
@@ -237,88 +224,29 @@ function ProductFormFields({
             onChange={(event) => update('minStock', Math.round(requiredNumber(event.target.value)))}
           />
         </Field>
+        <Field label="Precio de venta" htmlFor="price" error={errors.price} hint="Opcional">
+          <Input
+            id="price"
+            type="number"
+            min={0}
+            step="0.01"
+            value={values.price ?? ''}
+            onChange={(event) => update('price', optionalNumber(event.target.value))}
+            placeholder="0.00"
+          />
+        </Field>
+        <Field label="Código de barras" htmlFor="barcode" hint="Opcional; se usa para búsquedas.">
+          <Input
+            id="barcode"
+            value={values.barcode ?? ''}
+            onChange={(event) => update('barcode', event.target.value)}
+            placeholder="7501234567890"
+          />
+        </Field>
         <Field label="Estado" htmlFor="estado" hint="Puedes activarlo o desactivarlo después.">
           <Input id="estado" value={active ? 'Activo' : 'Inactivo'} readOnly disabled />
         </Field>
       </div>
-
-      <details className="rounded-lg border border-outline-variant/60 bg-surface-low px-4 py-3">
-        <summary className="cursor-pointer text-sm font-medium text-on-surface">
-          Datos opcionales
-        </summary>
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Marca" htmlFor="brand">
-            <Input
-              id="brand"
-              value={values.brand ?? ''}
-              onChange={(event) => update('brand', event.target.value)}
-              placeholder="Ej. Bosch"
-            />
-          </Field>
-          <Field label="Proveedor" htmlFor="supplierId">
-            <Select
-              id="supplierId"
-              value={values.supplierId ?? ''}
-              onChange={(event) => update('supplierId', event.target.value)}
-            >
-              <option value="">Sin proveedor</option>
-              {data.suppliers.map((supplier) => (
-                <option key={supplier.id} value={supplier.id}>
-                  {supplier.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Costo unitario" htmlFor="cost" error={errors.cost}>
-            <Input
-              id="cost"
-              type="number"
-              min={0}
-              step="0.01"
-              value={values.cost ?? ''}
-              onChange={(event) => update('cost', optionalNumber(event.target.value))}
-            />
-          </Field>
-          <Field label="Precio de venta" htmlFor="price" error={errors.price}>
-            <Input
-              id="price"
-              type="number"
-              min={0}
-              step="0.01"
-              value={values.price ?? ''}
-              onChange={(event) => update('price', optionalNumber(event.target.value))}
-            />
-          </Field>
-          <Field label="Punto de reorden" htmlFor="reorderPoint" error={errors.reorderPoint}>
-            <Input
-              id="reorderPoint"
-              type="number"
-              min={0}
-              step="1"
-              value={values.reorderPoint ?? ''}
-              onChange={(event) => update('reorderPoint', optionalNumber(event.target.value))}
-            />
-          </Field>
-          <Field label="Cantidad de reorden" htmlFor="reorderQty" error={errors.reorderQty}>
-            <Input
-              id="reorderQty"
-              type="number"
-              min={0}
-              step="1"
-              value={values.reorderQty ?? ''}
-              onChange={(event) => update('reorderQty', optionalNumber(event.target.value))}
-            />
-          </Field>
-          <Field label="Código de barras" htmlFor="barcode" hint="Opcional; se usa para búsquedas.">
-            <Input
-              id="barcode"
-              value={values.barcode ?? ''}
-              onChange={(event) => update('barcode', event.target.value)}
-              placeholder="7501234567890"
-            />
-          </Field>
-        </div>
-      </details>
 
       <p className="rounded-lg bg-surface-low px-3 py-2 text-xs text-on-surface-variant">
         La unidad define cómo se capturan y muestran las existencias. Al crear el producto, su

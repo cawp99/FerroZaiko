@@ -94,14 +94,6 @@ export function getStatusCounts(products: Product[], stock: StockRecord[]) {
   return counts
 }
 
-export function getValuation(products: Product[], stock: StockRecord[]): number {
-  const stockMap = getStockMap(stock)
-  return products.reduce(
-    (total, product) => total + (stockMap.get(product.id) ?? 0) * (product.cost ?? 0),
-    0,
-  )
-}
-
 export function getRetailValuation(products: Product[], stock: StockRecord[]): number {
   const stockMap = getStockMap(stock)
   return products.reduce(
@@ -130,7 +122,7 @@ export function getCategoryStats(data: AppData) {
       (product) => getStatusForProduct(product, stockMap) === 'normal',
     ).length
     const value = products.reduce(
-      (total, product) => total + (stockMap.get(product.id) ?? 0) * (product.cost ?? 0),
+      (total, product) => total + (stockMap.get(product.id) ?? 0) * (product.price ?? 0),
       0,
     )
     return {
@@ -321,21 +313,6 @@ export function getRotationIndex(
     .filter((movement) => movement.type === 'salida')
     .reduce((total, movement) => total + movement.quantity, 0)
   return (sold / units) * (365 / days)
-}
-
-export function getShrinkage(
-  products: Product[],
-  movements: Movement[],
-  days: number,
-  now = new Date(),
-): number {
-  const productMap = new Map(products.map((product) => [product.id, product]))
-  return getPeriodMovements(movements, days, now)
-    .filter((movement) => movement.type === 'ajuste_negativo')
-    .reduce((total, movement) => {
-      const product = productMap.get(movement.productId)
-      return total + movement.quantity * (product?.cost ?? 0)
-    }, 0)
 }
 
 export function buildKardex(

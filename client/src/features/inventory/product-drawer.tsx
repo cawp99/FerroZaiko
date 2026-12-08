@@ -31,10 +31,6 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
     () => new Map(data.warehouses.map((warehouse) => [warehouse.id, warehouse])),
     [data.warehouses],
   )
-  const supplierMap = useMemo(
-    () => new Map(data.suppliers.map((supplier) => [supplier.id, supplier])),
-    [data.suppliers],
-  )
   const userMap = useMemo(() => new Map(data.users.map((user) => [user.id, user])), [data.users])
 
   const total = product ? getStockTotal(data.stock, product.id) : 0
@@ -51,7 +47,7 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
       open={Boolean(product)}
       onClose={onClose}
       title={product?.name ?? 'Producto'}
-      description={product ? `${product.sku} · ${product.brand}` : undefined}
+      description={product ? `${product.sku} · ${getCategoryLabel(data.categories, product.categoryId)}` : undefined}
       variant="drawer"
       footer={
         product ? (
@@ -88,30 +84,15 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
               </span>
             </div>
             <div className="flex flex-col gap-0.5">
-              <span className="text-xs text-on-surface-variant">Mínimo / reorden</span>
+              <span className="text-xs text-on-surface-variant">Stock mínimo</span>
               <span className="font-mono text-sm tabular-nums">
-                {formatQuantity(product.minStock, product.unit)} /{' '}
-                {product.reorderPoint === undefined
-                  ? '—'
-                  : formatQuantity(product.reorderPoint, product.unit)}
-              </span>
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs text-on-surface-variant">Costo</span>
-              <span className="font-mono text-sm tabular-nums">
-                {product.cost === undefined ? '—' : formatCurrency(product.cost)}
+                {formatQuantity(product.minStock, product.unit)}
               </span>
             </div>
             <div className="flex flex-col gap-0.5">
               <span className="text-xs text-on-surface-variant">Precio venta</span>
               <span className="font-mono text-sm tabular-nums">
                 {product.price === undefined ? '—' : formatCurrency(product.price)}
-              </span>
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs text-on-surface-variant">Proveedor</span>
-              <span className="text-sm">
-                {product.supplierId ? (supplierMap.get(product.supplierId)?.name ?? '—') : '—'}
               </span>
             </div>
             <div className="flex flex-col gap-0.5">
@@ -198,9 +179,7 @@ export function ProductDrawer({ product, onClose }: ProductDrawerProps) {
                           {formatQuantity(row.balance, product.unit)}
                         </td>
                         <td className="px-3 py-2 text-xs text-on-surface-variant">
-                          {row.movement.reference ??
-                            row.movement.reason ??
-                            row.movement.observations}
+                          {row.movement.referenceType ?? row.movement.observations ?? '—'}
                         </td>
                       </tr>
                     ))}

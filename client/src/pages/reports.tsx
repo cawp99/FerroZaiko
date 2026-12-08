@@ -18,6 +18,7 @@ import { ReportsAnalysis } from '@/features/reports/reports-analysis'
 import { downloadCsv } from '@/lib/csv'
 import { formatDate, formatNumber } from '@/lib/format'
 import { usePagination } from '@/lib/usePagination'
+import { isSupabaseDataSource } from '@/lib/supabase'
 import { useInventoryStore } from '@/store/useInventoryStore'
 import { useToastStore } from '@/store/useToastStore'
 import type { Movement } from '@/domain/types'
@@ -121,8 +122,8 @@ export function ReportsPage() {
         'Cantidad',
         'Unidad',
         'Observaciones',
-        'Motivo',
         'Referencia',
+        'Costo unitario',
         'Responsable',
       ],
       ...historyRows.map((movement) => {
@@ -136,8 +137,8 @@ export function ReportsPage() {
           signedQuantity(movement),
           product?.unit ?? '',
           movement.observations ?? '',
-          movement.reason ?? '',
-          movement.reference ?? '',
+          movement.referenceType ?? '',
+          movement.unitCost ?? '',
           userMap.get(movement.userId)?.name ?? '',
         ]
       }),
@@ -259,7 +260,7 @@ export function ReportsPage() {
           </p>
         </div>
         <Badge tone="primary" dot>
-          Datos locales
+          {isSupabaseDataSource ? 'Supabase' : 'Datos locales'}
         </Badge>
       </div>
 

@@ -4,6 +4,7 @@ import { RotateCcw, Wrench, X } from 'lucide-react'
 import { getAlerts } from '@/domain/selectors'
 import { useInventoryStore } from '@/store/useInventoryStore'
 import { useToastStore } from '@/store/useToastStore'
+import { isSupabaseDataSource } from '@/lib/supabase'
 import { cn } from '@/lib/cn'
 import { NAV_ITEMS } from './nav'
 
@@ -99,6 +100,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <button
           type="button"
           onClick={handleReset}
+          hidden={isSupabaseDataSource}
           className="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-on-surface-variant transition-colors hover:bg-surface-low hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden />
