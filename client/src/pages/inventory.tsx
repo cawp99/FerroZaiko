@@ -92,6 +92,7 @@ export function InventoryPage() {
     const term = search.trim().toLowerCase()
     return data.products
       .filter((product) => {
+        if (!product.active) return false
         if (category !== 'all' && product.categoryId !== category) return false
         const productStatus = getStatusForProduct(product, stockMap)
         if (status === 'alertas') {
@@ -114,6 +115,7 @@ export function InventoryPage() {
     const term = search.trim().toLowerCase()
     const counts: Record<string, number> = { all: 0 }
     for (const product of data.products) {
+      if (!product.active) continue
       const productStatus = getStatusForProduct(product, stockMap)
       const matchesStatus =
         status === 'all' ||
@@ -129,6 +131,7 @@ export function InventoryPage() {
     const term = search.trim().toLowerCase()
     const counts = { all: 0, alertas: 0, sin_stock: 0, bajo: 0, normal: 0 }
     for (const product of data.products) {
+      if (!product.active) continue
       if (category !== 'all' && product.categoryId !== category) continue
       if (!matchesSearch(product, term)) continue
       const productStatus = getStatusForProduct(product, stockMap)

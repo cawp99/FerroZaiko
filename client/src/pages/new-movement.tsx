@@ -135,6 +135,11 @@ export function NewMovementPage() {
       setError('Selecciona el almacén.')
       return
     }
+    const reference = referenceType.trim()
+    if (reference && Number(reference) <= 0) {
+      setError('La referencia debe ser un número positivo.')
+      return
+    }
     const parsedUnitCost = unitCost.trim() === '' ? undefined : Number(unitCost)
     if (acceptsUnitCost && parsedUnitCost !== undefined && (!Number.isFinite(parsedUnitCost) || parsedUnitCost < 0)) {
       setError('El costo unitario no puede ser negativo.')
@@ -150,7 +155,7 @@ export function NewMovementPage() {
         movementDate,
         warehouseId,
         unitCost: acceptsUnitCost ? parsedUnitCost : undefined,
-        referenceType: referenceType.trim() || undefined,
+        referenceType: reference || undefined,
         observations: observations.trim() || undefined,
       })
       if (!result.ok) {
@@ -370,13 +375,17 @@ export function NewMovementPage() {
               <Field
                 label="Referencia"
                 htmlFor="referencia"
-                hint="Factura, remisión, ticket o documento relacionado."
+                hint="Número de factura, remisión o ticket relacionado."
               >
                 <Input
                   id="referencia"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   value={referenceType}
-                  onChange={(event) => setReferenceType(event.target.value)}
-                  placeholder="Ej. Factura Prov. #4412"
+                  onChange={(event) =>
+                    setReferenceType(event.target.value.replace(/\D/g, ''))
+                  }
+                  placeholder="Ej. 4412"
                 />
               </Field>
 

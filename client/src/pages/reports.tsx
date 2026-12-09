@@ -93,6 +93,26 @@ export function ReportsPage() {
     return counts
   }, [dateRows])
 
+  // Conteos de cada rango rápido calculados con el resto de filtros aplicados.
+  const quickRangeCounts = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    const counts: Record<string, number> = {}
+    for (const option of QUICK_RANGES) {
+      const startKey = shiftDateKey(todayKey, -(Number(option.value) - 1))
+      const inRange = getMovementsInRange(data.movements, startKey, todayKey)
+      counts[option.value] = inRange.filter((movement) => {
+        if (type !== 'all' && movement.type !== type) return false
+        const product = productMap.get(movement.productId)
+        return (
+          !term ||
+          product?.sku.toLowerCase().includes(term) ||
+          product?.name.toLowerCase().includes(term)
+        )
+      }).length
+    }
+    return counts
+  }, [data.movements, productMap, search, todayKey, type])
+
   const historyRows = useMemo(
     () => (type === 'all' ? dateRows : dateRows.filter((movement) => movement.type === type)),
     [dateRows, type],
@@ -312,7 +332,10 @@ export function ReportsPage() {
               label="Rangos rápidos"
               value={rangePreset}
               onChange={(value) => setFromDate(shiftDateKey(todayKey, -(Number(value) - 1)))}
-              options={QUICK_RANGES}
+              options={QUICK_RANGES.map((option) => ({
+                ...option,
+                count: quickRangeCounts[option.value] ?? 0,
+              }))}
             />
             <p className="flex items-center gap-1.5 pb-2 text-xs text-on-surface-variant">
               <CalendarDays className="h-3.5 w-3.5" aria-hidden />

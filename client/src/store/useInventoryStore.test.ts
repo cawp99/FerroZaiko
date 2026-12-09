@@ -119,8 +119,23 @@ describe('useInventoryStore.loadKpis', () => {
   })
 })
 
-describe('useInventoryStore.saveProduct', () => {
-  it('crea un producto con stock cero y evita SKUs duplicados', async () => {
+describe('useInventoryStore.deleteProduct', () => {
+  it('da de baja el producto del catálogo activo', async () => {
+    const product = useInventoryStore
+      .getState()
+      .data.products.find((item) => item.active)!
+    const result = await useInventoryStore.getState().deleteProduct(product.id)
+    expect(result.ok).toBe(true)
+
+    const after = useInventoryStore.getState().data.products.find((item) => item.id === product.id)
+    expect(after?.active).toBe(false)
+    expect(
+      useInventoryStore.getState().data.products.find((item) => item.id === product.id && item.active),
+    ).toBeUndefined()
+  })
+})
+
+describe('useInventoryStore.saveProduct', () => {  it('crea un producto con stock cero y evita SKUs duplicados', async () => {
     const result = await useInventoryStore.getState().saveProduct({
       sku: 'NEW-001',
       name: 'Producto nuevo de prueba',

@@ -20,7 +20,11 @@ const productSchema = z.object({
   unit: z.enum(['pieza', 'caja', 'bulto', 'tramo', 'cubeta', 'metro']),
   minStock: z.number().int().min(0, 'El mínimo no puede ser negativo.'),
   price: z.number().min(0, 'El precio no puede ser negativo.').optional(),
-  barcode: z.string().trim().optional(),
+  barcode: z
+    .string()
+    .trim()
+    .regex(/^\d*$/, 'El código de barras solo admite números.')
+    .optional(),
 })
 
 type FormValues = z.infer<typeof productSchema>
@@ -350,11 +354,17 @@ function ProductFormFields({
             placeholder="0.00"
           />
         </Field>
-        <Field label="Código de barras" htmlFor="barcode" hint="Opcional; se usa para búsquedas.">
+        <Field
+          label="Código de barras"
+          htmlFor="barcode"
+          hint="Opcional; solo números, se usa para búsquedas."
+        >
           <Input
             id="barcode"
+            inputMode="numeric"
+            pattern="[0-9]*"
             value={values.barcode ?? ''}
-            onChange={(event) => update('barcode', event.target.value)}
+            onChange={(event) => update('barcode', event.target.value.replace(/\D/g, ''))}
             placeholder="7501234567890"
           />
         </Field>

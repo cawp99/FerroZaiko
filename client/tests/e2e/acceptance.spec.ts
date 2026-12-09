@@ -19,7 +19,7 @@ test('flujo de aceptación: entrada de 10 piezas de FER-1042', async ({ page }) 
   await expect(page.getByText('Stock bajo').first()).toBeVisible()
 
   await page.getByLabel('Cantidad').fill('10')
-  await page.getByLabel('Referencia').fill('Factura Prov. #4412')
+  await page.getByLabel('Referencia').fill('4412')
   await expect(page.getByText('12 piezas').first()).toBeVisible()
   await expect(page.getByText('Normal').last()).toBeVisible()
 
@@ -39,12 +39,7 @@ test('flujo de aceptación: entrada de 10 piezas de FER-1042', async ({ page }) 
 
   await page.goto('/movimientos')
   await expect(page.getByRole('heading', { name: 'Historial de movimientos' })).toBeVisible()
-  await expect(
-    page
-      .getByRole('cell', { name: 'Factura Prov. #4412' })
-      .or(page.getByText('Factura Prov. #4412'))
-      .first(),
-  ).toBeVisible()
+  await expect(page.getByRole('cell', { name: '4412' })).toBeVisible()
 })
 
 test('navegación principal y accesibilidad del dashboard', async ({ page }) => {
@@ -176,11 +171,51 @@ test('productos: búsqueda por SKU, coincidencias y estado vacío', async ({ pag
   ).toBeVisible()
 })
 
+test('productos: limita código de barras y elimina un producto', async ({ page }) => {
+  page.on('dialog', (dialog) => void dialog.accept())
+  await page.goto('/productos')
+  await page.getByRole('button', { name: 'Nuevo producto' }).click()
+
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('SKU / Código').fill('DEL-001')
+  await dialog.getByLabel('Nombre').fill('Producto para eliminar')
+
+  const barcode = dialog.getByLabel('Código de barras')
+  await barcode.fill('abc-12.3')
+  await expect(barcode).toHaveValue('123')
+
+  await dialog.getByRole('button', { name: 'Crear producto' }).click()
+  await expect(page.getByText('Producto creado.')).toBeVisible()
+
+  await page.getByLabel('Buscar productos').fill('DEL-001')
+  const row = page.getByRole('row', { name: /Producto para eliminar/ })
+  await row.getByRole('button', { name: 'Eliminar Producto para eliminar' }).click()
+
+  await expect(page.getByText('Producto eliminado del catálogo.')).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: 'Producto para eliminar', exact: true }),
+  ).toHaveCount(0)
+})
+
 test('movimientos: conserva el acceso para registrar movimiento', async ({ page }) => {
   await page.goto('/movimientos')
 
   await expect(page.getByRole('heading', { name: 'Historial de movimientos' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Registrar movimiento' }).first()).toBeVisible()
+
+  const periodGroup = page.getByRole('group', { name: 'Filtrar por periodo' })
+  const typeGroup = page.getByRole('group', { name: 'Filtrar por tipo de movimiento' })
+  const todayChip = periodGroup.getByRole('button', { name: /^Hoy/ })
+  await todayChip.click()
+  const count = (await todayChip.textContent())?.match(/\((\d+)\)/)?.[1]
+  expect(count).toBeTruthy()
+  await expect(typeGroup.getByRole('button', { name: /^Todos/ })).toContainText(`(${count})`)
+  await expect(page.getByText(`${count} registros`)).toBeVisible()
+
+  await page.goto('/movimientos/nuevo')
+  const reference = page.getByLabel('Referencia')
+  await reference.fill('Factura #12')
+  await expect(reference).toHaveValue('12')
 })
 
 test('reportes: historial por fecha, filtros, paginación, detalle y CSV', async ({ page }) => {
@@ -211,6 +246,11 @@ test('reportes: historial por fecha, filtros, paginación, detalle y CSV', async
     .click()
   await typeFilters.getByRole('button', { name: /^Ingresos/ }).click()
   await expect(page.getByText('1 registros')).toBeVisible()
+  await expect(
+    page
+      .getByRole('group', { name: 'Rangos rápidos' })
+      .getByRole('button', { name: /^Últimos 7 días/ }),
+  ).toContainText('(1)')
   await page
     .getByRole('button', { name: /Ver detalle del movimiento/ })
     .first()

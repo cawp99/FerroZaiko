@@ -33,6 +33,7 @@ interface InventoryState {
   createMovement: (input: MovementInput) => Promise<RepoResult<MovementResult>>
   saveProduct: (input: ProductInput, id?: string) => Promise<RepoResult<Product>>
   toggleProductActive: (productId: string) => Promise<RepoResult<void>>
+  deleteProduct: (productId: string) => Promise<RepoResult<void>>
 }
 
 const USE_SUPABASE = isSupabaseDataSource
@@ -248,6 +249,26 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
           ),
         },
       })
+    }
+    return result
+  },
+
+  /**
+   * "Elimina" un producto del catálogo activo. El backend solo permite bajas
+   * lógicas (is_active = false), así que se conserva el historial asociado.
+   */
+  deleteProduct: async (productId) => {
+    const result = await repository.setProductActive(productId, false)
+    if (result.ok) {
+      set({
+        data: {
+          ...get().data,
+          products: get().data.products.map((item) =>
+            item.id === productId ? { ...item, active: false } : item,
+          ),
+        },
+      })
+      await get().loadKpis()
     }
     return result
   },

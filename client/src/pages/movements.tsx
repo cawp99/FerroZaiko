@@ -20,9 +20,24 @@ import { downloadCsv } from '@/lib/csv'
 import { useInventoryStore } from '@/store/useInventoryStore'
 import { usePagination } from '@/lib/usePagination'
 import { useToastStore } from '@/store/useToastStore'
-import type { Movement, MovementType } from '@/domain/types'
+import type { Movement, Product } from '@/domain/types'
 
 const PAGE_SIZE = 12
+
+function matchesMovementSearch(
+  movement: Movement,
+  term: string,
+  productMap: Map<string, Product>,
+) {
+  if (!term) return true
+  const product = productMap.get(movement.productId)
+  return (
+    product?.sku.toLowerCase().includes(term) ||
+    product?.name.toLowerCase().includes(term) ||
+    movement.folio.toLowerCase().includes(term) ||
+    (movement.referenceType ?? '').toLowerCase().includes(term)
+  )
+}
 
 const TYPE_FILTERS = [
   { value: 'all', label: 'Todos' },
@@ -61,22 +76,51 @@ export function MovementsPage() {
     return data.movements
       .filter((movement) => movement.movementDate >= startKey && movement.movementDate <= endKey)
       .filter((movement) => (type === 'all' ? true : movement.type === type))
-      .filter((movement) => {
-        if (!term) return true
-        const product = productMap.get(movement.productId)
-        return (
-          product?.sku.toLowerCase().includes(term) ||
-          product?.name.toLowerCase().includes(term) ||
-          movement.folio.toLowerCase().includes(term) ||
-          (movement.referenceType ?? '').toLowerCase().includes(term)
-        )
-      })
+      .filter((movement) => matchesMovementSearch(movement, term, productMap))
       .sort((a, b) => {
         const dateDiff = b.movementDate.localeCompare(a.movementDate)
         if (dateDiff !== 0) return dateDiff
         return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       })
   }, [data.movements, now, productMap, range, search, type])
+
+  // Conteos de cada filtro calculados con el resto de filtros ya aplicados.
+  const typeCounts = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    const start = new Date(now)
+    start.setHours(0, 0, 0, 0)
+    start.setDate(start.getDate() - (Number(range) - 1))
+    const startKey = localDateKey(start)
+    const endKey = localDateKey(now)
+    const counts: Record<string, number> = { all: 0 }
+    for (const movement of data.movements) {
+      if (movement.movementDate < startKey || movement.movementDate > endKey) continue
+      if (!matchesMovementSearch(movement, term, productMap)) continue
+      counts.all += 1
+      counts[movement.type] = (counts[movement.type] ?? 0) + 1
+    }
+    return counts
+  }, [data.movements, now, productMap, range, search])
+
+  const periodCounts = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    const endKey = localDateKey(now)
+    const counts: Record<string, number> = {}
+    for (const period of ['1', '7', '30']) {
+      const start = new Date(now)
+      start.setHours(0, 0, 0, 0)
+      start.setDate(start.getDate() - (Number(period) - 1))
+      const startKey = localDateKey(start)
+      counts[period] = data.movements.filter(
+        (movement) =>
+          movement.movementDate >= startKey &&
+          movement.movementDate <= endKey &&
+          (type === 'all' || movement.type === type) &&
+          matchesMovementSearch(movement, term, productMap),
+      ).length
+    }
+    return counts
+  }, [data.movements, now, productMap, search, type])
 
   const pagination = usePagination(rows, PAGE_SIZE, `${search}|${type}|${range}`)
 
@@ -266,12 +310,7 @@ export function MovementsPage() {
             onChange={setType}
             options={TYPE_FILTERS.map((option) => ({
               ...option,
-              count:
-                option.value === 'all'
-                  ? data.movements.length
-                  : data.movements.filter(
-                      (movement) => movement.type === (option.value as MovementType),
-                    ).length,
+              count: typeCounts[option.value] ?? 0,
             }))}
           />
 
@@ -280,9 +319,9 @@ export function MovementsPage() {
             value={range}
             onChange={setRange}
             options={[
-              { value: '1', label: 'Hoy' },
-              { value: '7', label: 'Últimos 7 días' },
-              { value: '30', label: 'Últimos 30 días' },
+              { value: '1', label: 'Hoy', count: periodCounts['1'] ?? 0 },
+              { value: '7', label: 'Últimos 7 días', count: periodCounts['7'] ?? 0 },
+              { value: '30', label: 'Últimos 30 días', count: periodCounts['30'] ?? 0 },
             ]}
           />
         </div>

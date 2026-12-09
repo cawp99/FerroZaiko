@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { PackagePlus, Pencil, Power, Tags, Eye } from 'lucide-react'
+import { PackagePlus, Pencil, Power, Tags, Eye, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SearchInput } from '@/components/ui/search-input'
 import { FilterChips } from '@/components/ui/filter-chips'
@@ -44,6 +44,7 @@ interface ProductRow {
 export function ProductsPage() {
   const data = useInventoryStore((state) => state.data)
   const toggleProductActive = useInventoryStore((state) => state.toggleProductActive)
+  const deleteProduct = useInventoryStore((state) => state.deleteProduct)
   const pushToast = useToastStore((state) => state.push)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('all')
@@ -101,6 +102,20 @@ export function ProductsPage() {
   const openEdit = (product: Product) => {
     setEditing(product)
     setFormOpen(true)
+  }
+
+  const handleDelete = async (product: Product) => {
+    const confirmed = window.confirm(
+      `¿Eliminar el producto "${product.name}"? Dejará de aparecer en el catálogo activo y su historial de movimientos se conservará.`,
+    )
+    if (!confirmed) return
+
+    const result = await deleteProduct(product.id)
+    if (!result.ok) {
+      pushToast(result.error.message, 'error')
+      return
+    }
+    pushToast('Producto eliminado del catálogo.')
   }
 
   const columns: Column<ProductRow>[] = [
@@ -220,6 +235,14 @@ export function ProductsPage() {
             }
           >
             <Power className="h-4 w-4" aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleDelete(row.product)}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant hover:bg-error-container hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error"
+            aria-label={`Eliminar ${row.product.name}`}
+          >
+            <Trash2 className="h-4 w-4" aria-hidden />
           </button>
         </div>
       ),
