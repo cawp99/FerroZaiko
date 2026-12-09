@@ -1,7 +1,8 @@
-import { getStatus } from '@/domain/selectors'
+import { getStatus, getStatusForProduct, getStockMap } from '@/domain/selectors'
 import { localDateKey, movementDelta, signedQuantity } from '@/domain/movements'
 import type {
   AppData,
+  Category,
   Movement,
   MovementInput,
   Product,
@@ -165,6 +166,53 @@ export const localRepository: InventoryRepository = {
     const seed = createSeedData()
     saveSnapshot(seed)
     return seed
+  },
+
+  async getDashboardKpis() {
+    await delay()
+    const data = loadSnapshot() ?? createSeedData()
+    const stockMap = getStockMap(data.stock)
+    const activeProducts = data.products.filter((product) => product.active)
+    let outOfStock = 0
+    let lowStock = 0
+    for (const product of activeProducts) {
+      const status = getStatusForProduct(product, stockMap)
+      if (status === 'sin_stock') outOfStock += 1
+      else if (status === 'bajo') lowStock += 1
+    }
+    return {
+      ok: true as const,
+      data: {
+        totalProducts: activeProducts.length,
+        totalMovements: data.movements.length,
+        movementsToday: data.movements.filter(
+          (movement) => movement.movementDate === localDateKey(),
+        ).length,
+        outOfStock,
+        lowStock,
+      },
+    }
+  },
+
+  async createCategory(name) {
+    await delay()
+    const trimmed = name.trim()
+    if (!trimmed) {
+      return {
+        ok: false,
+        error: { code: 'VALIDATION' as const, message: 'El nombre del grupo es obligatorio.' },
+      }
+    }
+
+    const data = loadSnapshot() ?? createSeedData()
+    const existing = data.categories.find(
+      (category) => category.name.toLowerCase() === trimmed.toLowerCase(),
+    )
+    if (existing) return { ok: true, data: existing }
+
+    const category: Category = { id: newId('cat'), name: trimmed }
+    saveSnapshot({ ...data, categories: [...data.categories, category] })
+    return { ok: true, data: category }
   },
 
   async createProduct(input) {

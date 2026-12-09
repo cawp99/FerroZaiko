@@ -1,4 +1,11 @@
-import type { AppData, MovementInput, MovementResult, Product, ProductInput } from '@/domain/types'
+import type {
+  AppData,
+  Category,
+  MovementInput,
+  MovementResult,
+  Product,
+  ProductInput,
+} from '@/domain/types'
 
 export type RepoErrorCode =
   | 'DUPLICATE_SKU'
@@ -15,6 +22,15 @@ export interface RepoError {
 
 export type RepoResult<T> = { ok: true; data: T } | { ok: false; error: RepoError }
 
+/** KPIs del dashboard calculados por el servidor (o por el adaptador local). */
+export interface DashboardKpis {
+  totalProducts: number
+  totalMovements: number
+  movementsToday: number
+  outOfStock: number
+  lowStock: number
+}
+
 /**
  * Contrato de datos de la aplicación.
  *
@@ -24,6 +40,10 @@ export type RepoResult<T> = { ok: true; data: T } | { ok: false; error: RepoErro
  */
 export interface InventoryRepository {
   getSnapshot(): Promise<AppData>
+  /** KPIs agregados del dashboard. */
+  getDashboardKpis(): Promise<RepoResult<DashboardKpis>>
+  /** Busca un grupo por nombre (sin distinguir mayúsculas) o lo crea. */
+  createCategory(name: string): Promise<RepoResult<Category>>
   createProduct(input: ProductInput): Promise<RepoResult<Product>>
   updateProduct(id: string, input: ProductInput): Promise<RepoResult<Product>>
   setProductActive(id: string, active: boolean): Promise<RepoResult<void>>

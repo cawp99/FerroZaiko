@@ -115,6 +115,36 @@ test('inventario: filtro Solo alertas y exportación CSV con BOM', async ({ page
   expect(lines[0]).toContain('"Existencias"')
 })
 
+test('inventario: el botón Actualizar stock recarga el snapshot', async ({ page }) => {
+  await page.goto('/inventario')
+
+  const refresh = page.getByRole('button', { name: 'Actualizar stock', exact: true })
+  await expect(refresh).toBeVisible()
+  await refresh.click()
+  await expect(page.getByText('Inventario actualizado.')).toBeVisible()
+})
+
+test('productos: crea una categoría nueva desde el formulario', async ({ page }) => {
+  await page.goto('/productos')
+  await page.getByRole('button', { name: 'Nuevo producto' }).click()
+
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Nueva categoría' }).click()
+  await dialog.getByLabel('Nombre de la nueva categoría').fill('Jardinería')
+  await dialog.getByRole('button', { name: 'Crear', exact: true }).click()
+
+  await expect(page.getByText('Categoría creada.')).toBeVisible()
+  await expect(dialog.locator('#categoryId option:checked')).toHaveText('Jardinería')
+
+  await dialog.getByLabel('SKU / Código').fill('JAR-001')
+  await dialog.getByLabel('Nombre').fill('Maceta de prueba')
+  await dialog.getByRole('button', { name: 'Crear producto' }).click()
+
+  await expect(page.getByText('Producto creado.')).toBeVisible()
+  await page.getByLabel('Buscar productos').fill('JAR-001')
+  await expect(page.getByRole('link', { name: 'Maceta de prueba', exact: true })).toBeVisible()
+})
+
 test('productos: búsqueda por SKU, coincidencias y estado vacío', async ({ page }) => {
   await page.goto('/productos')
 

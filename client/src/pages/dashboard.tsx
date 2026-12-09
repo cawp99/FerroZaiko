@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
@@ -39,6 +39,9 @@ export function DashboardPage() {
   const data = useInventoryStore((state) => state.data)
   const refresh = useInventoryStore((state) => state.refresh)
   const isRefreshing = useInventoryStore((state) => state.isRefreshing)
+  const kpis = useInventoryStore((state) => state.kpis)
+  const kpisError = useInventoryStore((state) => state.kpisError)
+  const loadKpis = useInventoryStore((state) => state.loadKpis)
   const navigate = useNavigate()
   const pushToast = useToastStore((state) => state.push)
 
@@ -75,8 +78,12 @@ export function DashboardPage() {
   )
   const userMap = useMemo(() => new Map(data.users.map((user) => [user.id, user])), [data.users])
 
+  useEffect(() => {
+    void loadKpis()
+  }, [loadKpis])
+
   const handleRefresh = async () => {
-    await refresh()
+    await Promise.all([refresh(), loadKpis()])
     pushToast('Dashboard actualizado.')
   }
 
@@ -174,19 +181,19 @@ export function DashboardPage() {
       >
         <KpiCard
           label="Total de productos"
-          value={formatNumber(activeProducts)}
+          value={formatNumber(kpis?.totalProducts ?? activeProducts)}
           hint={`${data.categories.length} categorías · ${formatCurrency(valuation)} a precio de venta`}
           icon={Boxes}
         />
         <KpiCard
           label="Total de movimientos"
-          value={formatNumber(data.movements.length)}
-          hint={`${formatNumber(todayMovements)} registrados hoy`}
+          value={formatNumber(kpis?.totalMovements ?? data.movements.length)}
+          hint={`${formatNumber(kpis?.movementsToday ?? todayMovements)} registrados hoy`}
           icon={ArrowLeftRight}
         />
         <KpiCard
           label="Sin stock"
-          value={formatNumber(statusCounts.sin_stock)}
+          value={formatNumber(kpis?.outOfStock ?? statusCounts.sin_stock)}
           hint="Productos sin unidades disponibles"
           icon={PackageX}
           iconClassName="text-error"
@@ -194,13 +201,22 @@ export function DashboardPage() {
         />
         <KpiCard
           label="Stock bajo"
-          value={formatNumber(statusCounts.bajo)}
+          value={formatNumber(kpis?.lowStock ?? statusCounts.bajo)}
           hint={`${criticalLowCount} en nivel crítico`}
           icon={AlertTriangle}
           iconClassName="text-secondary"
           valueClassName="text-secondary"
         />
       </section>
+
+      {kpisError ? (
+        <p
+          role="status"
+          className="rounded-lg border border-outline-variant/60 bg-surface-low px-4 py-3 text-sm text-on-surface-variant"
+        >
+          No se pudieron cargar los KPIs del servidor; se muestran cálculos locales. {kpisError}
+        </p>
+      ) : null}
 
       <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <Card className="flex flex-col gap-6 lg:col-span-7">

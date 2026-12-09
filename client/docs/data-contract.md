@@ -10,6 +10,8 @@ los componentes **no** acceden a `localStorage` ni a Supabase directamente.
 ```ts
 interface InventoryRepository {
   getSnapshot(): Promise<AppData>
+  getDashboardKpis(): Promise<RepoResult<DashboardKpis>>
+  createCategory(name: string): Promise<RepoResult<Category>>
   createProduct(input: ProductInput): Promise<RepoResult<Product>>
   updateProduct(id: string, input: ProductInput): Promise<RepoResult<Product>>
   setProductActive(id: string, active: boolean): Promise<RepoResult<void>>
@@ -27,6 +29,11 @@ type RepoResult<T> =
 
 Códigos previstos: `DUPLICATE_SKU`, `INSUFFICIENT_STOCK`, `NOT_FOUND`,
 `INACTIVE_PRODUCT`, `VALIDATION`, `UNKNOWN`.
+
+- `createCategory(name)` busca el grupo por nombre sin distinguir mayúsculas y
+  devuelve el existente o crea uno nuevo (igual que el backend).
+- `getDashboardKpis()` devuelve los 5 contadores del dashboard en una sola
+  llamada; en el adaptador local se calculan con los mismos selectores.
 
 ## Modelo de dominio
 

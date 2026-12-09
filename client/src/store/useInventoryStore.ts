@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { movementDelta } from '@/domain/movements'
 import type {
   AppData,
+  Category,
   Movement,
   MovementInput,
   MovementResult,
@@ -12,7 +13,7 @@ import type {
 import { localRepository } from '@/data/localRepository'
 import { supabaseRepository } from '@/data/supabaseRepository'
 import { ensureDevSession, isSupabaseDataSource } from '@/lib/supabase'
-import type { InventoryRepository, RepoResult } from '@/data/repository'
+import type { DashboardKpis, InventoryRepository, RepoResult } from '@/data/repository'
 
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -21,9 +22,14 @@ interface InventoryState {
   status: LoadStatus
   error: string | null
   isRefreshing: boolean
+  /** KPIs del dashboard; `null` significa que se usan los cálculos locales. */
+  kpis: DashboardKpis | null
+  kpisError: string | null
   initialize: () => Promise<void>
   refresh: () => Promise<void>
+  loadKpis: () => Promise<void>
   resetDemo: () => Promise<void>
+  createCategory: (name: string) => Promise<RepoResult<Category>>
   createMovement: (input: MovementInput) => Promise<RepoResult<MovementResult>>
   saveProduct: (input: ProductInput, id?: string) => Promise<RepoResult<Product>>
   toggleProductActive: (productId: string) => Promise<RepoResult<void>>
@@ -112,6 +118,8 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
   status: 'idle',
   error: null,
   isRefreshing: false,
+  kpis: null,
+  kpisError: null,
 
   initialize: async () => {
     const state = get()
@@ -147,15 +155,45 @@ export const useInventoryStore = create<InventoryState>((set, get) => ({
     }
   },
 
+  loadKpis: async () => {
+    try {
+      await prepareRepository()
+      const result = await repository.getDashboardKpis()
+      if (result.ok) {
+        set({ kpis: result.data, kpisError: null })
+      } else {
+        set({ kpis: null, kpisError: result.error.message })
+      }
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : ''
+      set({
+        kpis: null,
+        kpisError: detail || 'No se pudieron cargar los KPIs del servidor.',
+      })
+    }
+  },
+
   resetDemo: async () => {
     set({ status: 'loading', error: null })
     try {
       await repository.resetDemo()
       const data = await repository.getSnapshot()
       set({ data, status: 'ready', error: null })
+      await get().loadKpis()
     } catch {
       set({ status: 'error', error: 'No se pudieron restablecer los datos.' })
     }
+  },
+
+  createCategory: async (name) => {
+    const result = await repository.createCategory(name)
+    if (!result.ok) return result
+
+    const data = get().data
+    if (!data.categories.some((category) => category.id === result.data.id)) {
+      set({ data: { ...data, categories: [...data.categories, result.data] } })
+    }
+    return result
   },
 
   createMovement: async (input) => {

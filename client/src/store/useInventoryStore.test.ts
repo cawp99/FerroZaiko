@@ -92,6 +92,33 @@ describe('useInventoryStore.createMovement', () => {
   })
 })
 
+describe('useInventoryStore.createCategory', () => {
+  it('crea el grupo y lo agrega al snapshot en memoria', async () => {
+    const result = await useInventoryStore.getState().createCategory('Grupo de prueba')
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+
+    const categories = useInventoryStore.getState().data.categories
+    expect(categories.some((category) => category.id === result.data.id)).toBe(true)
+    expect(categories.find((category) => category.id === result.data.id)?.name).toBe(
+      'Grupo de prueba',
+    )
+  })
+})
+
+describe('useInventoryStore.loadKpis', () => {
+  it('carga los KPIs locales alineados con el snapshot', async () => {
+    await useInventoryStore.getState().loadKpis()
+    const state = useInventoryStore.getState()
+    expect(state.kpisError).toBeNull()
+    expect(state.kpis).not.toBeNull()
+    expect(state.kpis?.totalProducts).toBe(
+      state.data.products.filter((product) => product.active).length,
+    )
+    expect(state.kpis?.totalMovements).toBe(state.data.movements.length)
+  })
+})
+
 describe('useInventoryStore.saveProduct', () => {
   it('crea un producto con stock cero y evita SKUs duplicados', async () => {
     const result = await useInventoryStore.getState().saveProduct({

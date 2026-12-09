@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { z } from 'zod'
 import { Modal } from '@/components/ui/modal'
 import { Field, Input, Select } from '@/components/ui/field'
@@ -112,10 +113,19 @@ function ProductFormFields({
   onCancel: () => void
 }) {
   const data = useInventoryStore((state) => state.data)
+  const createCategory = useInventoryStore((state) => state.createCategory)
+  const pushToast = useToastStore((state) => state.push)
   const [values, setValues] = useState<FormValues>(initial)
   const [errors, setErrors] = useState<Partial<Record<keyof FormValues, string>>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isCreatingCategory, setIsCreatingCategory] = useState(false)
+  const [categoryName, setCategoryName] = useState('')
+  const [categoryError, setCategoryError] = useState<string | null>(null)
+  const [isSavingCategory, setIsSavingCategory] = useState(false)
+  const [minStockText, setMinStockText] = useState(
+    initial.minStock > 0 ? String(initial.minStock) : '',
+  )
 
   const categoryGroups = useMemo(
     () => getCategoryGroups(data.categories),
@@ -129,6 +139,37 @@ function ProductFormFields({
 
   const optionalNumber = (text: string) => (text === '' ? undefined : Number(text))
   const requiredNumber = (text: string) => (text === '' ? 0 : Number(text))
+
+  const cancelCategory = () => {
+    setIsCreatingCategory(false)
+    setCategoryName('')
+    setCategoryError(null)
+  }
+
+  const saveCategory = async () => {
+    if (isSavingCategory) return
+    const name = categoryName.trim()
+    if (!name) {
+      setCategoryError('Escribe un nombre para la categoría.')
+      return
+    }
+
+    setCategoryError(null)
+    setIsSavingCategory(true)
+    try {
+      const result = await createCategory(name)
+      if (!result.ok) {
+        setCategoryError(result.error.message)
+        return
+      }
+      update('categoryId', result.data.id)
+      setCategoryName('')
+      setIsCreatingCategory(false)
+      pushToast('Categoría creada.')
+    } finally {
+      setIsSavingCategory(false)
+    }
+  }
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -178,28 +219,97 @@ function ProductFormFields({
           />
         </Field>
         <Field label="Grupo / Categoría" htmlFor="categoryId" required>
-          <Select
-            id="categoryId"
-            value={values.categoryId}
-            onChange={(event) => update('categoryId', event.target.value)}
-          >
-            {categoryGroups.map(({ parent, children }) =>
-              children.length > 0 ? (
-                <optgroup key={parent.id} label={parent.name}>
-                  <option value={parent.id}>{parent.name} (general)</option>
-                  {children.map((child) => (
-                    <option key={child.id} value={child.id}>
-                      {child.name}
+          <div className="flex flex-col gap-2">
+            <div className="flex items-start gap-2">
+              <Select
+                id="categoryId"
+                value={values.categoryId}
+                onChange={(event) => update('categoryId', event.target.value)}
+                className="flex-1"
+              >
+                {categoryGroups.map(({ parent, children }) =>
+                  children.length > 0 ? (
+                    <optgroup key={parent.id} label={parent.name}>
+                      <option value={parent.id}>{parent.name} (general)</option>
+                      {children.map((child) => (
+                        <option key={child.id} value={child.id}>
+                          {child.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : (
+                    <option key={parent.id} value={parent.id}>
+                      {parent.name}
                     </option>
-                  ))}
-                </optgroup>
-              ) : (
-                <option key={parent.id} value={parent.id}>
-                  {parent.name}
-                </option>
-              ),
-            )}
-          </Select>
+                  ),
+                )}
+              </Select>
+              <Button
+                type="button"
+                variant="secondary"
+                className="shrink-0"
+                onClick={() => {
+                  setIsCreatingCategory((current) => !current)
+                  setCategoryError(null)
+                }}
+                aria-expanded={isCreatingCategory}
+                aria-controls="nueva-categoria-panel"
+              >
+                <Plus className="h-4 w-4" aria-hidden />
+                Nueva categoría
+              </Button>
+            </div>
+
+            {isCreatingCategory ? (
+              <div
+                id="nueva-categoria-panel"
+                className="flex flex-col gap-3 rounded-lg border border-outline-variant/60 bg-surface-low p-3"
+              >
+                <label htmlFor="nueva-categoria" className="text-sm font-medium text-on-surface">
+                  Nombre de la nueva categoría
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    id="nueva-categoria"
+                    value={categoryName}
+                    onChange={(event) => {
+                      setCategoryName(event.target.value)
+                      setCategoryError(null)
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        void saveCategory()
+                      }
+                    }}
+                    placeholder="Ej. Jardinería"
+                    disabled={isSavingCategory}
+                    autoFocus
+                  />
+                  <Button
+                    type="button"
+                    onClick={() => void saveCategory()}
+                    disabled={isSavingCategory}
+                  >
+                    {isSavingCategory ? 'Creando…' : 'Crear'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={cancelCategory}
+                    disabled={isSavingCategory}
+                  >
+                    Descartar
+                  </Button>
+                </div>
+                {categoryError ? (
+                  <p role="alert" className="text-xs text-error">
+                    {categoryError}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         </Field>
         <Field label="Unidad de medida" htmlFor="unit" required>
           <Select
@@ -220,8 +330,13 @@ function ProductFormFields({
             type="number"
             min={0}
             step="1"
-            value={values.minStock}
-            onChange={(event) => update('minStock', Math.round(requiredNumber(event.target.value)))}
+            value={minStockText}
+            onChange={(event) => {
+              const text = event.target.value
+              setMinStockText(text)
+              update('minStock', Math.round(requiredNumber(text)))
+            }}
+            placeholder="0"
           />
         </Field>
         <Field label="Precio de venta" htmlFor="price" error={errors.price} hint="Opcional">

@@ -7,7 +7,7 @@ import {
   type InventoryStatusItem,
   type InventoryStatusRow,
 } from './supabaseMappers'
-import type { RepoResult } from './repository'
+import type { DashboardKpis, RepoResult } from './repository'
 import { escapeLike, translateDbError, translateRpcError } from './supabaseErrors'
 
 // ---------------------------------------------------------------------------
@@ -53,13 +53,7 @@ export async function searchProductsBySku(
 // T-23 / T-25 · KPIs del dashboard en una sola llamada
 // ---------------------------------------------------------------------------
 
-export interface DashboardKpis {
-  totalProducts: number
-  totalMovements: number
-  movementsToday: number
-  outOfStock: number
-  lowStock: number
-}
+export type { DashboardKpis }
 
 /** `today` es la fecha local del navegador (YYYY-MM-DD) para contar "movimientos del día". */
 export async function getDashboardKpis(

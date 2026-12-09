@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Download,
   PackageSearch,
+  RefreshCw,
   SlidersHorizontal,
 } from 'lucide-react'
 import { KpiCard } from '@/components/ui/kpi-card'
@@ -45,6 +46,8 @@ interface InventoryRow {
 
 export function InventoryPage() {
   const data = useInventoryStore((state) => state.data)
+  const refresh = useInventoryStore((state) => state.refresh)
+  const isRefreshing = useInventoryStore((state) => state.isRefreshing)
   const pushToast = useToastStore((state) => state.push)
   const [searchParams] = useSearchParams()
   const [search, setSearch] = useState(searchParams.get('q') ?? '')
@@ -106,6 +109,11 @@ export function InventoryPage() {
   const activeProducts = data.products.filter((product) => product.active).length
   const normalCount = statusCounts.normal
   const alertCount = statusCounts.sin_stock + statusCounts.bajo
+
+  const handleRefresh = async () => {
+    await refresh()
+    pushToast('Inventario actualizado.')
+  }
 
   const exportCsv = () => {
     if (rows.length === 0) {
@@ -274,6 +282,17 @@ export function InventoryPage() {
                 aria-label="Buscar en inventario"
                 wrapperClassName="min-w-48 flex-1 sm:w-72 sm:flex-none"
               />
+              <Button
+                variant="secondary"
+                onClick={() => void handleRefresh()}
+                disabled={isRefreshing}
+              >
+                <RefreshCw
+                  className={isRefreshing ? 'h-4 w-4 animate-spin' : 'h-4 w-4'}
+                  aria-hidden
+                />
+                {isRefreshing ? 'Actualizando…' : 'Actualizar stock'}
+              </Button>
               <Button variant="secondary" onClick={exportCsv} disabled={rows.length === 0}>
                 <Download className="h-4 w-4" aria-hidden />
                 Exportar CSV

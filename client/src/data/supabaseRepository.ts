@@ -22,6 +22,7 @@ import {
   type WarehouseRow,
 } from './supabaseMappers'
 import type { InventoryRepository, RepoErrorCode, RepoResult } from './repository'
+import { getDashboardKpis as fetchDashboardKpis } from './supabaseQueries'
 import {
   escapeLike,
   translateDbError,
@@ -115,14 +116,10 @@ function validateProduct(input: NormalizedProduct): string | null {
 }
 
 /**
- * Repositorio de Supabase = el contrato `InventoryRepository` + `createCategory`.
- * Los grupos nuevos se crean con `createCategory` y luego se usa su id en `createProduct`;
- * así no hace falta cambiar `ProductInput`.
+ * Repositorio de Supabase = el contrato `InventoryRepository`. Los grupos nuevos se
+ * crean con `createCategory` y luego se usa su id en `createProduct`.
  */
-export interface SupabaseInventoryRepository extends InventoryRepository {
-  /** Busca un grupo por nombre (sin distinguir mayúsculas) o lo crea. */
-  createCategory(name: string): Promise<RepoResult<Category>>
-}
+export type SupabaseInventoryRepository = InventoryRepository
 
 export function createSupabaseRepository(
   getClient: () => SupabaseClient,
@@ -207,6 +204,10 @@ export function createSupabaseRepository(
         movements: movements.map(toMovement),
         users: buildUsers(movements, user ? { id: user.id, email: user.email } : null),
       }
+    },
+
+    async getDashboardKpis() {
+      return fetchDashboardKpis(getClient())
     },
 
     async createProduct(input): Promise<RepoResult<Product>> {

@@ -19,6 +19,46 @@ describe('localRepository (contrato de datos)', () => {
     expect(second).toEqual(first)
   })
 
+  it('crea grupos de forma idempotente sin distinguir mayúsculas', async () => {
+    const first = await localRepository.createCategory('  Jardinería ')
+    expect(first.ok).toBe(true)
+    if (!first.ok) return
+    expect(first.data.name).toBe('Jardinería')
+
+    const again = await localRepository.createCategory('jardinería')
+    expect(again.ok).toBe(true)
+    if (!again.ok) return
+    expect(again.data.id).toBe(first.data.id)
+
+    const snapshot = await localRepository.getSnapshot()
+    expect(
+      snapshot.categories.filter(
+        (category) => category.name.toLowerCase() === 'jardinería',
+      ),
+    ).toHaveLength(1)
+  })
+
+  it('rechaza grupos sin nombre', async () => {
+    const result = await localRepository.createCategory('   ')
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.error.code).toBe('VALIDATION')
+  })
+
+  it('calcula los KPIs del dashboard desde el snapshot local', async () => {
+    const snapshot = await localRepository.getSnapshot()
+    const result = await localRepository.getDashboardKpis()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+
+    expect(result.data.totalProducts).toBe(
+      snapshot.products.filter((product) => product.active).length,
+    )
+    expect(result.data.totalMovements).toBe(snapshot.movements.length)
+    expect(result.data.outOfStock).toBe(1)
+    expect(result.data.lowStock).toBe(6)
+  })
+
   it('crea un producto con stock cero en el almacén por defecto', async () => {
     const result = await localRepository.createProduct({
       sku: 'ctr-001',
