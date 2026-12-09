@@ -21,6 +21,20 @@ import type { Product, StockStatus } from '@/domain/types'
 
 const PAGE_SIZE = 12
 
+function matchesSearch(product: Product, term: string) {
+  if (!term) return true
+  return (
+    product.sku.toLowerCase().includes(term) ||
+    product.name.toLowerCase().includes(term) ||
+    (product.barcode ?? '').includes(term)
+  )
+}
+
+function matchesState(product: Product, state: string) {
+  if (state === 'all') return true
+  return state === 'active' ? product.active : !product.active
+}
+
 interface ProductRow {
   product: Product
   stock: number
@@ -42,18 +56,9 @@ export function ProductsPage() {
   const rows = useMemo<ProductRow[]>(() => {
     const term = search.trim().toLowerCase()
     return data.products
-      .filter((product) =>
-        state === 'all' ? true : state === 'active' ? product.active : !product.active,
-      )
+      .filter((product) => matchesState(product, state))
       .filter((product) => category === 'all' || product.categoryId === category)
-      .filter((product) => {
-        if (!term) return true
-        return (
-          product.sku.toLowerCase().includes(term) ||
-          product.name.toLowerCase().includes(term) ||
-          (product.barcode ?? '').includes(term)
-        )
-      })
+      .filter((product) => matchesSearch(product, term))
       .map((product) => ({
         product,
         stock: stockMap.get(product.id) ?? 0,
@@ -61,6 +66,30 @@ export function ProductsPage() {
       }))
       .sort((a, b) => a.product.sku.localeCompare(b.product.sku))
   }, [category, data.products, search, state, stockMap])
+
+  // Conteos de cada filtro calculados con el resto de filtros ya aplicados.
+  const categoryCounts = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    const counts: Record<string, number> = { all: 0 }
+    for (const product of data.products) {
+      if (!matchesState(product, state) || !matchesSearch(product, term)) continue
+      counts.all += 1
+      counts[product.categoryId] = (counts[product.categoryId] ?? 0) + 1
+    }
+    return counts
+  }, [data.products, search, state])
+
+  const stateCounts = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    const counts = { all: 0, active: 0, inactive: 0 }
+    for (const product of data.products) {
+      if (category !== 'all' && product.categoryId !== category) continue
+      if (!matchesSearch(product, term)) continue
+      counts.all += 1
+      counts[product.active ? 'active' : 'inactive'] += 1
+    }
+    return counts
+  }, [category, data.products, search])
 
   const pagination = usePagination(rows, PAGE_SIZE, `${search}|${category}|${state}`)
 
@@ -243,11 +272,11 @@ export function ProductsPage() {
             value={category}
             onChange={setCategory}
             options={[
-              { value: 'all', label: 'Todas', count: data.products.length },
+              { value: 'all', label: 'Todas', count: categoryCounts.all },
               ...data.categories.map((item) => ({
                 value: item.id,
                 label: getCategoryLabel(data.categories, item.id),
-                count: data.products.filter((product) => product.categoryId === item.id).length,
+                count: categoryCounts[item.id] ?? 0,
               })),
             ]}
           />
@@ -260,14 +289,14 @@ export function ProductsPage() {
               {
                 value: 'active',
                 label: 'Activos',
-                count: data.products.filter((p) => p.active).length,
+                count: stateCounts.active,
               },
               {
                 value: 'inactive',
                 label: 'Inactivos',
-                count: data.products.filter((p) => !p.active).length,
+                count: stateCounts.inactive,
               },
-              { value: 'all', label: 'Todos', count: data.products.length },
+              { value: 'all', label: 'Todos', count: stateCounts.all },
             ]}
           />
 

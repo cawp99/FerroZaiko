@@ -37,6 +37,15 @@ import { ProductDrawer } from '@/features/inventory/product-drawer'
 
 const PAGE_SIZE = 10
 
+function matchesSearch(product: Product, term: string) {
+  if (!term) return true
+  return (
+    product.sku.toLowerCase().includes(term) ||
+    product.name.toLowerCase().includes(term) ||
+    (product.barcode ?? '').includes(term)
+  )
+}
+
 interface InventoryRow {
   product: Product
   total: number
@@ -90,12 +99,7 @@ export function InventoryPage() {
         } else if (status !== 'all' && productStatus !== status) {
           return false
         }
-        if (!term) return true
-        return (
-          product.sku.toLowerCase().includes(term) ||
-          product.name.toLowerCase().includes(term) ||
-          (product.barcode ?? '').includes(term)
-        )
+        return matchesSearch(product, term)
       })
       .map((product) => ({
         product,
@@ -105,10 +109,39 @@ export function InventoryPage() {
       }))
   }, [category, categoryMap, data.products, search, status, stockMap])
 
+  // Conteos de cada filtro calculados con el resto de filtros ya aplicados.
+  const categoryCounts = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    const counts: Record<string, number> = { all: 0 }
+    for (const product of data.products) {
+      const productStatus = getStatusForProduct(product, stockMap)
+      const matchesStatus =
+        status === 'all' ||
+        (status === 'alertas' ? productStatus !== 'normal' : productStatus === status)
+      if (!matchesStatus || !matchesSearch(product, term)) continue
+      counts.all += 1
+      counts[product.categoryId] = (counts[product.categoryId] ?? 0) + 1
+    }
+    return counts
+  }, [data.products, search, status, stockMap])
+
+  const filteredStatusCounts = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    const counts = { all: 0, alertas: 0, sin_stock: 0, bajo: 0, normal: 0 }
+    for (const product of data.products) {
+      if (category !== 'all' && product.categoryId !== category) continue
+      if (!matchesSearch(product, term)) continue
+      const productStatus = getStatusForProduct(product, stockMap)
+      counts.all += 1
+      counts[productStatus] += 1
+      if (productStatus !== 'normal') counts.alertas += 1
+    }
+    return counts
+  }, [category, data.products, search, stockMap])
+
   const pagination = usePagination(rows, PAGE_SIZE, `${search}|${category}|${status}`)
   const activeProducts = data.products.filter((product) => product.active).length
   const normalCount = statusCounts.normal
-  const alertCount = statusCounts.sin_stock + statusCounts.bajo
 
   const handleRefresh = async () => {
     await refresh()
@@ -305,11 +338,11 @@ export function InventoryPage() {
             value={category}
             onChange={setCategory}
             options={[
-              { value: 'all', label: 'Todas', count: data.products.length },
+              { value: 'all', label: 'Todas', count: categoryCounts.all },
               ...data.categories.map((item) => ({
                 value: item.id,
                 label: getCategoryLabel(data.categories, item.id),
-                count: data.products.filter((product) => product.categoryId === item.id).length,
+                count: categoryCounts[item.id] ?? 0,
               })),
             ]}
           />
@@ -319,11 +352,15 @@ export function InventoryPage() {
             value={status}
             onChange={setStatus}
             options={[
-              { value: 'all', label: 'Todos', count: activeProducts },
-              { value: 'alertas', label: 'Solo alertas', count: alertCount },
-              { value: 'sin_stock', label: 'Sin stock', count: statusCounts.sin_stock },
-              { value: 'bajo', label: 'Stock bajo', count: statusCounts.bajo },
-              { value: 'normal', label: 'Normal', count: statusCounts.normal },
+              { value: 'all', label: 'Todos', count: filteredStatusCounts.all },
+              { value: 'alertas', label: 'Solo alertas', count: filteredStatusCounts.alertas },
+              {
+                value: 'sin_stock',
+                label: 'Sin stock',
+                count: filteredStatusCounts.sin_stock,
+              },
+              { value: 'bajo', label: 'Stock bajo', count: filteredStatusCounts.bajo },
+              { value: 'normal', label: 'Normal', count: filteredStatusCounts.normal },
             ]}
           />
 

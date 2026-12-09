@@ -97,6 +97,11 @@ test('inventario: filtro Solo alertas y exportación CSV con BOM', async ({ page
     'true',
   )
   await expect(page.getByText('7 resultados')).toBeVisible()
+  await expect(
+    page
+      .getByRole('group', { name: 'Filtrar por categoría' })
+      .getByRole('button', { name: /^Todas/ }),
+  ).toContainText('(7)')
 
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Exportar CSV' }).click()
@@ -153,6 +158,13 @@ test('productos: búsqueda por SKU, coincidencias y estado vacío', async ({ pag
   await expect(
     page.locator('header').getByRole('button', { name: 'Registrar movimiento' }),
   ).toHaveCount(0)
+
+  const categoryGroup = page.getByRole('group', { name: 'Filtrar por categoría' })
+  const stateGroup = page.getByRole('group', { name: 'Filtrar por estado del catálogo' })
+  const totalText = await categoryGroup.getByRole('button', { name: /^Todas/ }).textContent()
+  const total = totalText?.match(/\((\d+)\)/)?.[1]
+  expect(total).toBeTruthy()
+  await expect(stateGroup.getByRole('button', { name: /^Activos/ })).toContainText(`(${total})`)
 
   const input = page.getByLabel('Buscar productos')
   await input.fill('FER-1042')
